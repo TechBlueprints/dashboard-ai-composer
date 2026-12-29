@@ -1,0 +1,7 @@
+# Test dependencies for dashboard providers
+# Install with: pip install -r requirements-test.txt
+
+pytest>=7.0.0
+pytest-cov>=4.0.0      # Code coverage
+pytest-mock>=3.10.0    # Better mocking utilities
+cryptography>=42      # The stand-in Cast TV decrypts on its own (fake_cast_tv.py)

@@ -1,0 +1,36 @@
+/* The camera wall (LcarsCameraWall.tsx): the kit's picture cards on a grid,
+   with a live video where the kit's card has a photograph. */
+
+.cam-body { position: relative; }
+.cam-cards {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 1vh;
+}
+.cam-pic > .cam-video {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+/* A picture that has stopped is not shown: it would pass for a live one */
+.cam-pic.is-playing > .cam-video { opacity: 1; transition: opacity 0.4s; }
+.cam-video > camera-wall-video,
+.cam-video video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cam-video video::-webkit-media-controls { display: none !important; }
+.cam-pic > .lc-line,
+.cam-none {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

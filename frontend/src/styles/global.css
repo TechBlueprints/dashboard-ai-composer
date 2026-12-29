@@ -1,0 +1,254 @@
+/* Global styles — shared shell, layout engine, and pane conventions.
+   Visual language ported from the legacy dashboards: dark gradient
+   background, Outfit for UI text, Playfair Display for display headings. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg-gradient: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  --panel-bg: rgba(255, 255, 255, 0.06);
+  --panel-border: rgba(255, 255, 255, 0.1);
+  --text-primary: #eaeaea;
+  --text-secondary: rgba(234, 234, 234, 0.65);
+  --accent: #e94560;
+  --accent-soft: #7f5af0;
+  --good: #2cb67d;
+  --warn: #ff8906;
+  --bad: #e94560;
+  --radius: 14px;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Outfit Variable", "Outfit", system-ui, sans-serif;
+  background: var(--bg-gradient);
+  color: var(--text-primary);
+}
+
+/* Hide the cursor only after it sits still (see idle-cursor in main.tsx).
+   On a kiosk the mouse never moves, so it stays hidden; on a desktop it
+   reappears the moment you move. */
+body.cursor-idle {
+  cursor: none;
+}
+
+html.night body {
+  filter: brightness(0.72);
+}
+
+.app {
+  width: 100%;
+  height: 100%;
+}
+
+.app-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.app-loading-text {
+  font-size: 3vh;
+  color: var(--text-secondary);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.offline-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--bad);
+  color: white;
+  text-align: center;
+  padding: 0.6vh 0;
+  font-size: 1.8vh;
+  z-index: 1000;
+}
+
+/* ---- Layout engine ---- */
+
+.layout-engine,
+.layout-state {
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+}
+
+.layout-state {
+  padding: 0;
+}
+
+/* The packer positions slots absolutely as fractions of the state box.
+   Each slot is a CSS container so any-aspect panes can reflow themselves
+   with @container queries. Padding provides the inter-pane gutters. */
+.packed-state,
+.group-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.packed-slot {
+  position: absolute;
+  container-type: size;
+  padding: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Fills its slot so a tap anywhere on the pane toggles zoom. */
+.pane-zoom-target {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* What a pane shows is not from now (panes/OldReadings.tsx). */
+.pane-old-marks {
+  position: absolute;
+  top: 0.6vh;
+  right: 0.8vh;
+  z-index: 450;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4vh;
+  pointer-events: none;
+}
+
+.pane-old {
+  padding: 0.3vh 1vh;
+  border-radius: 1vh;
+  background: #f5b942;
+  color: #1a1408;
+  font-size: 1.4vh;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Tapped-to-fullscreen pane. A CSS container at full-screen size, so the
+   pane's own container queries render its large layout. */
+.pane-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  container-type: size;
+  padding: 12px;
+  background: var(--bg-gradient);
+}
+
+.layout-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+}
+
+.fade-in {
+  animation: fadeIn 0.6s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* ---- Rotation slots ---- */
+
+.rotation-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.rotation-member {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s ease-in-out;
+}
+
+/* ---- Pane conventions ---- */
+
+.pane {
+  width: 100%;
+  height: 100%;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  padding: 1.5vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-borderless {
+  background: none;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+.pane-error {
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 1.8vh;
+}
+
+.pane-title {
+  font-size: 1.6vh;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--text-secondary);
+  margin-bottom: 1vh;
+}
+
+.pane-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 1.8vh;
+}
+
+.serif {
+  font-family: "Playfair Display Variable", "Playfair Display", serif;
+}
+
+/* Leaflet containers must fill their pane */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  background: #1a1a2e;
+}

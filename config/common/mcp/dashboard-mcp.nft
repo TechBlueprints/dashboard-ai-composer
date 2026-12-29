@@ -1,0 +1,4 @@
+# /etc/nftables.d/dashboard-mcp.nft
+# The dashboard's MCP server, for the one machine that may call it and nobody
+# else: put its address in place of 192.0.2.10. docs/DASHBOARD_MCP.md.
+add rule inet filter input ip saddr 192.0.2.10 tcp dport 8770 accept comment "dashboard MCP, its one caller"

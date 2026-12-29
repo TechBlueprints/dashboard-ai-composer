@@ -1,0 +1,48 @@
+[Unit]
+Description=Dashboard MCP server: lets an assistant see and change this dashboard
+After=network-online.target dashboard-server.service
+Wants=network-online.target
+# docs/DASHBOARD_MCP.md
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/usr/local/lib/python3
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=DASHBOARD_MCP_HOST=0.0.0.0
+Environment=DASHBOARD_MCP_PORT=8770
+# DASHBOARD_MCP_KEYS=assistant:<key>, root only
+EnvironmentFile=/etc/dashboard/mcp.env
+ExecStart=/usr/bin/python3 /usr/local/bin/dashboard_mcp.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# A user of its own that exists only while it runs. The one place it can write
+# is /var/lib/dashboard-mcp, the layouts set through it.
+DynamicUser=yes
+StateDirectory=dashboard-mcp
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+MemoryMax=200M
+# The second fence behind the firewall: this process talks to this box itself
+# and to the one machine that may call it (put its address in place of
+# 192.0.2.10), to nobody else in either direction.
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=192.0.2.10
+
+[Install]
+WantedBy=multi-user.target

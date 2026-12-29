@@ -1,0 +1,32 @@
+/* A row of the power frames whose name is on the frame's arm
+   (LcarsPowerFrames.tsx): its figure in a block against the arm, then a bar
+   or words. The blocks are all one width, so the bars begin at one line. */
+.power-row {
+  display: flex;
+  column-gap: var(--g);
+  min-width: 0;
+}
+.arm-right > .power-row { flex-direction: row-reverse; }
+.arm-right > .power-row > .lc-line { text-align: right; }
+.power-row > span:first-child {
+  flex: 0 0 11vh;
+  display: grid;
+}
+.power-row > :not(:first-child) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The kit's hairlines are 1px of its own, and a tall screen is drawn smaller:
+   there some would be missing. These are as thin on the display either way up. */
+.power-row > .lc-hbar .lc-hbar-ticks {
+  background: repeating-linear-gradient(to right, var(--piece-fill) 0 0.1vh, transparent 0.1vh calc(100% / var(--ticks)));
+  border-right-width: 0.1vh;
+}
+.power-row > .lc-hbar .lc-mark { width: 0.2vh; }
+.dash-lcars.cols-whole .lc-scale-rule {
+  background: repeating-linear-gradient(to bottom, var(--piece-fill) 0 0.1vh, transparent 0.1vh 5%);
+  border-bottom-width: 0.1vh;
+}
+/* A bar whose scale says nothing at its end runs to the edge */
+.power-row > .lc-hbar:has(> .lc-hbar-end:empty) { grid-template-columns: minmax(0, 1fr); }
+.power-row > .lc-hbar > .lc-hbar-end:empty { display: none; }

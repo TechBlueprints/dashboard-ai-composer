@@ -1,0 +1,257 @@
+{
+  "_comment": "Pane catalog — single source of truth for what panes exist and their layout facts. The layout LLM makes editorial choices from this (which panes, groups, rotations); a deterministic packer does the geometry. size.min/max are screen-fraction budget costs (a state's chosen slots' minimums must sum to <= 1.0). aspect: landscape/portrait = strict shape requirement; prefer-landscape/prefer-portrait = packer favors it but the pane copes; any = the pane reflows itself via container queries. conflictsWith = content-inclusion redundancy: those panes must not be visible simultaneously (sharing a rotation is fine); enforced symmetrically. alertHint describes when the pane raises alerts (evaluated server-side in server/spool/alerts.py, spooled as the 'alerts' feed with descriptive text + severity). Deployed to /etc/dashboard/panes.json; the React registry must implement every name. inference = whether the pane needs a model (procedural, recommended or required, with one sentence of why; server/providers/inference.py); a pane a deployment brings is refused without it.",
+  "panes": [
+    {
+      "name": "welcome",
+      "topic": "home",
+      "description": "Hero pane and the heart of the parked dashboard: location headline over an Airstream photo backdrop, family greeting, date/time, current weather with feels-like/UV/AQI, and the detailed 3-day forecast grid (hi/lo plus sunrise/mid-day/sunset rows). Contains everything clock, weather-current and forecast show.",
+      "feeds": ["weather", "nearby-place", "activities", "airstream-photos", "config"],
+      "inference": {"level": "recommended", "why": "Date, weather and photos need no model. The headline is the place's name, and that is better when a model picks the campground or hotel the box is at."},
+      "size": {"min": 0.25, "max": 0.6},
+      "aspect": "landscape",
+      "preference": "always",
+      "conflictsWith": ["clock", "weather-current", "forecast", "airstream-banner"]
+    },
+    {
+      "name": "clock",
+      "topic": "time",
+      "description": "Large date and time display.",
+      "feeds": [],
+      "inference": {"level": "procedural", "why": "The date and time, from the box's clock."},
+      "size": {"min": 0.05, "max": 0.2},
+      "aspect": "any",
+      "conflictsWith": ["welcome"]
+    },
+    {
+      "name": "weather-current",
+      "topic": "weather",
+      "description": "Current conditions at a glance: icon, temperature, condition text, feels-like, UV/AQI badges.",
+      "feeds": ["weather"],
+      "inference": {"level": "procedural", "why": "The weather source's readings, each shown in a fixed place."},
+      "size": {"min": 0.06, "max": 0.25},
+      "aspect": "any",
+      "conflictsWith": ["welcome"]
+    },
+    {
+      "name": "forecast",
+      "topic": "weather",
+      "description": "Detailed 3-day forecast grid with per-period temps and icons.",
+      "feeds": ["weather"],
+      "inference": {"level": "procedural", "why": "The weather source's forecast, laid out by day and time of day."},
+      "size": {"min": 0.15, "max": 0.4},
+      "aspect": "prefer-landscape",
+      "conflictsWith": ["welcome"]
+    },
+    {
+      "name": "map",
+      "topic": "travel",
+      "description": "Map locator: current position marker on satellite/dark tiles. Pairs well with poi-spotlight — when both are visible they automatically feature the SAME activity at the same time (the map pans to and highlights the spotlighted marker). Also right for the driving state alone.",
+      "feeds": ["gps", "activities"],
+      "inference": {"level": "procedural", "why": "It draws the position and a mark where each listed place is. It words nothing."},
+      "size": {"min": 0.1, "max": 1.0},
+      "aspect": "any",
+      "conflictsWith": ["map-explorer", "activities-grid"]
+    },
+    {
+      "name": "map-explorer",
+      "topic": "travel",
+      "description": "Self-contained map + spotlight: nearby-activity markers with a built-in spotlight card (photo, name, drive time, category) that cycles through the activities while the map pans to the matching marker. Use when there's room for only ONE travel pane.",
+      "feeds": ["gps", "activities"],
+      "inference": {"level": "procedural", "why": "Marks and a card of facts the list already holds: photo, name, drive time, category."},
+      "size": {"min": 0.15, "max": 1.0},
+      "aspect": "any",
+      "conflictsWith": ["map", "poi-spotlight", "activities-grid"]
+    },
+    {
+      "name": "poi-spotlight",
+      "topic": "travel",
+      "description": "One nearby activity as a hero card: full-bleed photo, name, drive time, category chip; cycles through the activity list. Synchronized with the map pane when both are visible (same POI at the same moment).",
+      "feeds": ["activities"],
+      "inference": {"level": "recommended", "why": "It shows one place with a sentence about it. The sentence, and which places are worth a card, are better from a model; without one it shows the map's own name and category."},
+      "size": {"min": 0.1, "max": 1.0},
+      "aspect": "prefer-landscape",
+      "conflictsWith": ["map-explorer", "activities-grid"]
+    },
+    {
+      "name": "activities-grid",
+      "topic": "travel",
+      "description": "Grid of nearby activity tiles around a central map — the full browse-everything view. Adapts its tile count to its box (3x3 at full screen, fewer in smaller boxes).",
+      "feeds": ["activities", "gps"],
+      "inference": {"level": "recommended", "why": "A tile for each nearby place with a line about it. The lines, and which places make the list, are better from a model; without one the tiles carry names and categories."},
+      "size": {"min": 0.4, "max": 1.0},
+      "aspect": "prefer-landscape",
+      "conflictsWith": ["map", "map-explorer", "poi-spotlight"]
+    },
+    {
+      "name": "photo-carousel",
+      "topic": "ambiance",
+      "description": "Cross-fading carousel of AMBIENT photography taken near the current location (scenery, landmarks), with captions and attribution. Not related to the POI spotlight — avoid placing it directly beside map-explorer or poi-spotlight where it could be mistaken for the featured activity's photo.",
+      "feeds": ["photos"],
+      "inference": {"level": "procedural", "why": "The photos its feed found by the place's name, in turn."},
+      "size": {"min": 0.15, "max": 1.0},
+      "aspect": "any"
+    },
+    {
+      "name": "airstream-banner",
+      "topic": "ambiance",
+      "description": "Decorative wide banner of Airstream trailer photos.",
+      "feeds": ["airstream-photos"],
+      "inference": {"level": "procedural", "why": "It shows the photos its feed lists. Which photos those are is the photo source's doing."},
+      "size": {"min": 0.08, "max": 0.35},
+      "aspect": "landscape",
+      "conflictsWith": ["welcome"]
+    },
+    {
+      "name": "network-status",
+      "topic": "connectivity",
+      "description": "Peplink router status: SpeedFusion VPN state, active/standby/down WAN links with signal bars, connected device count.",
+      "feeds": ["peplink"],
+      "inference": {"level": "procedural", "why": "The router's own readings, each in a fixed place."},
+      "size": {"min": 0.08, "max": 0.3},
+      "aspect": "any",
+      "alertHint": "SpeedFusion VPN disconnected"
+    },
+    {
+      "name": "victron-battery",
+      "topic": "power",
+      "description": "Battery state: per-battery SoC gauges, bank current with charge/discharge direction, charge-state badge (BULK/ABSORPTION/FLOAT).",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Readings on gauges, with states that follow from limits set once."},
+      "size": {"min": 0.06, "max": 0.25},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"],
+      "alertHint": "battery below 20% (critical below 10%), or a gauge reading 0% suggesting a sensor fault"
+    },
+    {
+      "name": "victron-propane",
+      "topic": "power",
+      "description": "Propane tank levels as vertical gauges.",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Tank levels on gauges."},
+      "size": {"min": 0.05, "max": 0.2},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"],
+      "alertHint": "all propane tanks below 10%"
+    },
+    {
+      "name": "victron-water",
+      "topic": "water",
+      "description": "Water tank levels as vertical gauges: fresh, toilet (black), wash (grey).",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Tank levels on gauges."},
+      "size": {"min": 0.05, "max": 0.2},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"],
+      "alertHint": "toilet tank nearly full (needs dumping) or fresh water low"
+    },
+    {
+      "name": "victron-ac",
+      "topic": "power",
+      "description": "AC power: shore/inverter input and output watts per leg (L1/L2).",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Watts in and out per leg, as measured."},
+      "size": {"min": 0.06, "max": 0.2},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"],
+      "alertHint": "shore power lost while parked (running on inverter)"
+    },
+    {
+      "name": "victron-dc",
+      "topic": "power",
+      "description": "DC power: input sources (shore, alternator, solar) and output load watts.",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Watts by source and load, as measured."},
+      "size": {"min": 0.06, "max": 0.2},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"]
+    },
+    {
+      "name": "victron-dcdc",
+      "topic": "power",
+      "description": "DC-DC converter rail: per-converter state and input/output voltages.",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Each converter's state and voltages, as reported."},
+      "size": {"min": 0.04, "max": 0.12},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"],
+      "alertHint": "a converter offline"
+    },
+    {
+      "name": "victron-temps",
+      "topic": "power",
+      "description": "Temperature sensor list: cabin, outdoor, fridge, freezer, battery compartment, bedroom.",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "A list of sensor readings."},
+      "size": {"min": 0.04, "max": 0.15},
+      "aspect": "any",
+      "conflictsWith": ["victron-power"],
+      "alertHint": "freezer above 20F, fridge above 45F, or battery compartment above 100F"
+    },
+    {
+      "name": "victron-power",
+      "topic": "power",
+      "description": "The full hand-designed power dashboard: batteries, propane, water tanks, AC/DC in/out, DC-DC rail, temperatures, charge state — everything the individual victron-* panes show, composed as one unit.",
+      "feeds": ["victron"],
+      "inference": {"level": "procedural", "why": "Every power reading in a place chosen once by hand."},
+      "size": {"min": 0.25, "max": 0.6},
+      "aspect": "landscape",
+      "conflictsWith": ["victron-battery", "victron-propane", "victron-water", "victron-ac", "victron-dc", "victron-dcdc", "victron-temps"]
+    },
+    {
+      "name": "motion-speed",
+      "topic": "travel",
+      "description": "In-motion display: large speed readout, current location name, coordinates. For use while the vehicle is moving.",
+      "feeds": ["gps", "motion", "nearby-place"],
+      "inference": {"level": "procedural", "why": "Speed and position as measured, with the place's name as the map gives it."},
+      "size": {"min": 0.3, "max": 0.7},
+      "aspect": "landscape"
+    },
+    {
+      "name": "canvas-grades",
+      "topic": "school",
+      "description": "Strip of per-course grade cards, letter grades color-coded A-F.",
+      "feeds": ["canvas"],
+      "inference": {"level": "procedural", "why": "A card per course with the grade the school's system reports."},
+      "size": {"min": 0.1, "max": 0.25},
+      "aspect": "prefer-landscape",
+      "alertHint": "any course grade at D or F"
+    },
+    {
+      "name": "school-calendar",
+      "topic": "school",
+      "description": "School calendar: current term, upcoming breaks and key dates.",
+      "feeds": ["school-calendar"],
+      "inference": {"level": "procedural", "why": "The term and the dates ahead, from the district's calendar."},
+      "size": {"min": 0.1, "max": 0.4},
+      "aspect": "any"
+    },
+    {
+      "name": "camera-wall",
+      "topic": "security",
+      "description": "Live video of the home cameras where Frigate saw a moving person in the last few minutes, newest first, one rounded panel per camera; with nobody moving, the front and back door. Needs the camera-wall kiosk's /frigate/ and /go2rtc/ proxies.",
+      "feeds": [],
+      "inference": {"level": "procedural", "why": "It shows the cameras the recorder says have a moving person. Spotting the person is the recorder's own detector, not a language model."},
+      "size": {"min": 0.5, "max": 1.0},
+      "aspect": "any"
+    },
+    {
+      "name": "agenda",
+      "topic": "travel",
+      "description": "Today's plan on a trip: the park and its hours, what is next with a countdown, and the day's timeline of dining, rides and shows. Says how old the plans are.",
+      "feeds": ["itinerary", "llm-status"],
+      "inference": {"level": "procedural", "why": "The day's plan is read from the trip file and ordered by the clock."},
+      "size": {"min": 0.3, "max": 1.0},
+      "aspect": "any"
+    }
+  ],
+  "looks": [
+    {
+      "name": "lcars",
+      "title": "LCARS",
+      "description": "A whole-screen console design: framed panels of weather, the day's plan, photos and a live map, drawn with the lcars-ai-composer kit. On a second display, its photo board. A layout state asks for it with \"screen\": \"lcars\"; theme.lcars picks its colours, theme.lcarsUntil their last day, theme.lcarsMap whose live map it draws.",
+      "themes": ["ziggy", "picard", "amber", "ice", "violet"],
+      "settings": {"Map": ["esri", "openfreemap"]},
+      "inference": {"level": "procedural", "why": "It draws the feeds it is given and makes nothing up."}
+    }
+  ]
+}

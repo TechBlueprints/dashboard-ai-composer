@@ -1,0 +1,35 @@
+/* The live map's three colours (ThemedTiles.tsx): what lies low (water),
+   the land, and what is drawn on it (roads, borders, names). Each theme's
+   own neutrals, those a panel's rules and small print are drawn in, so a
+   map at rest never wears a colour that says something, and an alert that
+   recolours the screen recolours the map. They are worked out here, on the
+   piece itself: an alert changes the steps further down than <html>. */
+.lc-map-sea { background-color: color-mix(in srgb, var(--lc-well) 45%, var(--lc-panel)); }
+.lc-map-land { background-color: color-mix(in srgb, var(--lc-g3) 50%, var(--lc-panel)); }
+.lc-map-line { background-color: color-mix(in srgb, var(--lc-g6) 80%, var(--lc-text)); }
+
+/* Violet's third step is the dark of its frame, and its small print is dim:
+   land is the frame itself, and names are its words on the ground */
+[data-lcars-theme="violet"] .lc-map-land { background-color: color-mix(in srgb, var(--lc-g3) 88%, var(--lc-panel)); }
+[data-lcars-theme="violet"] .lc-map-line { background-color: var(--lc-text); }
+
+/* A whole-screen alert under a condition band. On the greys' the ground is
+   red and all that is drawn is black, so the land is only a little darker
+   than the water, or black names could not be read on it. On amber's the
+   marks are red too, so the land is a deep one. */
+.lcars-screen[data-lcars-theme="slate"]:has(.lw-cond.t-crisis) .lc-map-land {
+  background-color: color-mix(in srgb, var(--lc-g3) 20%, var(--lc-panel));
+}
+.lcars-screen[data-lcars-theme="amber"]:has(.lw-cond.t-crisis) .lc-map-land {
+  background-color: color-mix(in srgb, var(--lc-g3) 30%, var(--lc-panel));
+}
+
+/* The map's credit (lib/MapCredit.tsx) in the theme's small print, at the
+   size of a map's other small words (the kit's ground.css). Its letters are
+   narrow and all capitals: two lines need this much. */
+.lcars-screen .map-credit > p {
+  max-width: min(70cqw, 62ch);
+  font-size: 1.5vh;
+  background: color-mix(in srgb, var(--lc-panel) 74%, transparent);
+  color: color-mix(in srgb, var(--lc-g6) 60%, var(--lc-text));
+}

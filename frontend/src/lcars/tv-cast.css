@@ -1,0 +1,7 @@
+/* The list of Cast TVs (TvCast.tsx). What each is doing lines up. */
+.lc-cast .lc-cast-says {
+  flex: 0 0 38vh;
+  justify-content: flex-start;
+}
+/* A TV that is tried again, or a touch that was refused, is a value with a
+   warning: the theme colours it. */

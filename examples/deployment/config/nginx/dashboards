@@ -1,0 +1,31 @@
+# The dashboard's site: the built page, and /api/ passed to the server.
+# deploy.sh puts this file at /etc/nginx/sites-available/dashboards.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+
+    # The built page (frontend/dist is deployed here)
+    root /var/www/dashboards/app;
+    index index.html;
+    server_name _;
+
+    # The Python dashboard server
+    location /api/ {
+        proxy_pass http://127.0.0.1:5000/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 30s;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Hashed build assets never change: cache them hard
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache";
+    }
+}

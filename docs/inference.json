@@ -1,0 +1,406 @@
+{
+ "about": "Whether a program can drive each provider, feed and pane by itself, gathered by server/scripts/inference_table.py from the labels on the parts. Do not edit.",
+ "levels": {
+  "procedural": "A program with the data in hand can fill it, and it comes out right every time. No model is needed.",
+  "recommended": "A program can fill it and it works, but it is clearly better when a model chooses, words or looks over what it shows.",
+  "required": "It says nothing sensible without a judgement that no program has: a model's, or a person's in its place."
+ },
+ "providers": {
+  "education/canvas": {
+   "level": "procedural",
+   "why": "Courses, grades and assignments as the school's system gives them."
+  },
+  "education/school-calendar": {
+   "level": "procedural",
+   "why": "A district's calendar entries, with the term worked out from the dates."
+  },
+  "geocoding/geocoding-chain": {
+   "level": "procedural",
+   "why": "It asks its geocoding sources in order and passes on the first answer."
+  },
+  "geocoding/google-places": {
+   "level": "procedural",
+   "why": "A position's address, or a name's position, from a listing service."
+  },
+  "geocoding/lodging": {
+   "level": "required",
+   "why": "It picks the campground or hotel the box is at from the named places close by. That is a judgement, and it gives no answer without a model."
+  },
+  "geocoding/nominatim": {
+   "level": "procedural",
+   "why": "A position's address, or a name's position, from the map."
+  },
+  "hardware/peplink": {
+   "level": "procedural",
+   "why": "The router's own status readings."
+  },
+  "hardware/tv-cast": {
+   "level": "procedural",
+   "why": "It sends the second display's picture to the TVs it is told of."
+  },
+  "hardware/tv-input": {
+   "level": "procedural",
+   "why": "It reads and switches the TV's input over the cable."
+  },
+  "hardware/victron": {
+   "level": "procedural",
+   "why": "The power system's own readings, from its maker's service."
+  },
+  "hardware/victron-chain": {
+   "level": "procedural",
+   "why": "It asks its hardware sources in order and passes on the first answer."
+  },
+  "layout/custom-store": {
+   "level": "procedural",
+   "why": "It keeps the layouts set through the MCP server, and the last twenty before them."
+  },
+  "layout/layout-chain": {
+   "level": "recommended",
+   "why": "A hand-written layout shows as written. With a model as a source, the panes are chosen from the catalogue for what is happening now."
+  },
+  "layout/llm": {
+   "level": "required",
+   "why": "Which panes suit the moment is a judgement it asks a model for; the answer is then checked by rule."
+  },
+  "layout/static": {
+   "level": "procedural",
+   "why": "The layout written by hand, or the one set through the MCP server, after the same checks."
+  },
+  "llm/claude-cli": {
+   "level": "required",
+   "why": "It is the way to a model and has no other use."
+  },
+  "llm/cursor-cli": {
+   "level": "required",
+   "why": "It is the way to a model and has no other use."
+  },
+  "llm/gemini": {
+   "level": "required",
+   "why": "It is the way to a model and has no other use."
+  },
+  "llm/llm-chain": {
+   "level": "required",
+   "why": "It is the way to a model: it asks each configured one in turn."
+  },
+  "llm/open-webui": {
+   "level": "required",
+   "why": "It is the way to a model and has no other use."
+  },
+  "llm/openai": {
+   "level": "required",
+   "why": "It is the way to a model and has no other use."
+  },
+  "llm/openwebui": {
+   "level": "required",
+   "why": "It is the way to a model and has no other use."
+  },
+  "location/cell-tower": {
+   "level": "procedural",
+   "why": "A position looked up from the cell tower the router is on."
+  },
+  "location/ip-geolocation": {
+   "level": "procedural",
+   "why": "A rough position looked up from the internet address."
+  },
+  "location/itinerary": {
+   "level": "procedural",
+   "why": "Tonight's lodging, read from the trip file."
+  },
+  "location/location-chain": {
+   "level": "procedural",
+   "why": "It asks its location sources in order and passes on the first answer."
+  },
+  "location/manual": {
+   "level": "procedural",
+   "why": "The position written in the configuration."
+  },
+  "location/peplink-gps": {
+   "level": "procedural",
+   "why": "The router's own GPS reading."
+  },
+  "message/board": {
+   "level": "procedural",
+   "why": "It holds the message it is given and counts down its time. Whose words they are is the caller's affair."
+  },
+  "motion/motion-manager": {
+   "level": "procedural",
+   "why": "Moving or stopped follows from positions over time and limits set once."
+  },
+  "photo/flickr": {
+   "level": "procedural",
+   "why": "Photos searched for by words and position."
+  },
+  "photo/google-photos": {
+   "level": "procedural",
+   "why": "It searches a library with the service's own search and keeps the photos taken near the place."
+  },
+  "photo/google-places": {
+   "level": "procedural",
+   "why": "The photos a listing service holds for a place."
+  },
+  "photo/immich": {
+   "level": "required",
+   "why": "It finds photos by what they show, which is the judgement of the photo library's own picture model. With that model down it finds none."
+  },
+  "photo/photo-chain": {
+   "level": "procedural",
+   "why": "It asks its photo sources in order. A source may need a model: see its own label."
+  },
+  "photo/unsplash": {
+   "level": "procedural",
+   "why": "Photos searched for by words."
+  },
+  "photo/wikimedia": {
+   "level": "procedural",
+   "why": "Photos searched for by a place's name and position."
+  },
+  "photo/yelp": {
+   "level": "procedural",
+   "why": "The photos a listing service holds for a place."
+  },
+  "poi/configurable": {
+   "level": "recommended",
+   "why": "Places come from the map and other listings, are checked by geocoding and sorted by drive time with no model. Finding places the listings miss, and ranking them, are a model's when switched on."
+  },
+  "poi/cursor": {
+   "level": "required",
+   "why": "It asks a model, through an agent's command line, to suggest places."
+  },
+  "poi/family-friendly": {
+   "level": "recommended",
+   "why": "A fixed word list drops what plainly does not suit. A model judges the rest; without one only the word list stands."
+  },
+  "poi/foursquare": {
+   "level": "procedural",
+   "why": "Places from a listing service, by category and distance."
+  },
+  "poi/google-places": {
+   "level": "procedural",
+   "why": "Places from a listing service, by type and distance."
+  },
+  "poi/immich": {
+   "level": "required",
+   "why": "It finds photos by what they show, which is the judgement of the photo library's own picture model. With that model down it finds none."
+  },
+  "poi/llm": {
+   "level": "required",
+   "why": "It asks a model to suggest places, and does nothing else."
+  },
+  "poi/opentripmap": {
+   "level": "procedural",
+   "why": "Places from a listing service, by kind and distance."
+  },
+  "poi/osm": {
+   "level": "procedural",
+   "why": "Places from the map's own tags within a radius."
+  },
+  "poi/photo-caption": {
+   "level": "required",
+   "why": "It has a model that takes pictures say what a photo shows and where."
+  },
+  "poi/poi-chain": {
+   "level": "procedural",
+   "why": "It gathers places from its sources and merges them by name and position. A source may need a model: see its own label."
+  },
+  "poi/wikipedia": {
+   "level": "procedural",
+   "why": "Encyclopedia articles about places within a radius."
+  },
+  "routing/osrm": {
+   "level": "procedural",
+   "why": "Drive times from a routing server, or from straight-line distance when it does not answer."
+  },
+  "routing/routing-chain": {
+   "level": "procedural",
+   "why": "It asks its routing sources in order and passes on the first answer."
+  },
+  "smarthome/circle": {
+   "level": "procedural",
+   "why": "Profiles and usage as the service reports them."
+  },
+  "weather/open-meteo": {
+   "level": "procedural",
+   "why": "The forecast for a position, as the service gives it."
+  },
+  "weather/tempest": {
+   "level": "procedural",
+   "why": "One weather station's readings and forecast, as the service gives them."
+  },
+  "weather/weather-chain": {
+   "level": "procedural",
+   "why": "It asks its weather sources in order and passes on the first answer."
+  }
+ },
+ "feeds": {
+  "activities": {
+   "level": "recommended",
+   "why": "The map and the encyclopedia list places nearby with no model. One finds places they miss, drops what does not suit, and words each place; without it the list is shorter and plainer."
+  },
+  "airstream-photos": {
+   "level": "procedural",
+   "why": "It passes on what its photo sources find. A source may need a model of its own: see that provider's label."
+  },
+  "alerts": {
+   "level": "procedural",
+   "why": "Each alert follows from a reading and a limit set once, in fixed words."
+  },
+  "area-photos": {
+   "level": "procedural",
+   "why": "The photos are listed from the library and named from the map. Finding them leans on the library's own picture search."
+  },
+  "canvas": {
+   "level": "procedural",
+   "why": "Courses, grades and assignments as the school's system gives them."
+  },
+  "gps": {
+   "level": "procedural",
+   "why": "The position is passed on as the location source gives it."
+  },
+  "itinerary": {
+   "level": "procedural",
+   "why": "It is read from the trip file, and what is today or next follows from the clock."
+  },
+  "layout": {
+   "level": "recommended",
+   "why": "A hand-written layout shows as written. With a model the panes are chosen from the catalogue for what is happening now."
+  },
+  "llm-status": {
+   "level": "procedural",
+   "why": "It says whether the model answers, and needs none to say so."
+  },
+  "motion": {
+   "level": "procedural",
+   "why": "Moving or stopped follows from positions over time and limits set once."
+  },
+  "nearby-place": {
+   "level": "recommended",
+   "why": "The map gives the neighbourhood and town by itself. A model picks the campground or hotel the box is at from the named places close by; without one the name is the map's."
+  },
+  "peplink": {
+   "level": "procedural",
+   "why": "The router's own readings, passed on as they are."
+  },
+  "photos": {
+   "level": "procedural",
+   "why": "Photos are searched for by the place's name and position."
+  },
+  "school-calendar": {
+   "level": "procedural",
+   "why": "The district's calendar entries, passed on as they are."
+  },
+  "tv-cast": {
+   "level": "procedural",
+   "why": "The TVs and what each is showing are what they report."
+  },
+  "tv-input": {
+   "level": "procedural",
+   "why": "Which input the TV is on is what the TV reports."
+  },
+  "victron": {
+   "level": "procedural",
+   "why": "The power system's own readings, passed on as they are."
+  },
+  "weather": {
+   "level": "procedural",
+   "why": "The forecast for the position, as the weather source gives it."
+  }
+ },
+ "panes": {
+  "welcome": {
+   "level": "recommended",
+   "why": "Date, weather and photos need no model. The headline is the place's name, and that is better when a model picks the campground or hotel the box is at."
+  },
+  "clock": {
+   "level": "procedural",
+   "why": "The date and time, from the box's clock."
+  },
+  "weather-current": {
+   "level": "procedural",
+   "why": "The weather source's readings, each shown in a fixed place."
+  },
+  "forecast": {
+   "level": "procedural",
+   "why": "The weather source's forecast, laid out by day and time of day."
+  },
+  "map": {
+   "level": "procedural",
+   "why": "It draws the position and a mark where each listed place is. It words nothing."
+  },
+  "map-explorer": {
+   "level": "procedural",
+   "why": "Marks and a card of facts the list already holds: photo, name, drive time, category."
+  },
+  "poi-spotlight": {
+   "level": "recommended",
+   "why": "It shows one place with a sentence about it. The sentence, and which places are worth a card, are better from a model; without one it shows the map's own name and category."
+  },
+  "activities-grid": {
+   "level": "recommended",
+   "why": "A tile for each nearby place with a line about it. The lines, and which places make the list, are better from a model; without one the tiles carry names and categories."
+  },
+  "photo-carousel": {
+   "level": "procedural",
+   "why": "The photos its feed found by the place's name, in turn."
+  },
+  "airstream-banner": {
+   "level": "procedural",
+   "why": "It shows the photos its feed lists. Which photos those are is the photo source's doing."
+  },
+  "network-status": {
+   "level": "procedural",
+   "why": "The router's own readings, each in a fixed place."
+  },
+  "victron-battery": {
+   "level": "procedural",
+   "why": "Readings on gauges, with states that follow from limits set once."
+  },
+  "victron-propane": {
+   "level": "procedural",
+   "why": "Tank levels on gauges."
+  },
+  "victron-water": {
+   "level": "procedural",
+   "why": "Tank levels on gauges."
+  },
+  "victron-ac": {
+   "level": "procedural",
+   "why": "Watts in and out per leg, as measured."
+  },
+  "victron-dc": {
+   "level": "procedural",
+   "why": "Watts by source and load, as measured."
+  },
+  "victron-dcdc": {
+   "level": "procedural",
+   "why": "Each converter's state and voltages, as reported."
+  },
+  "victron-temps": {
+   "level": "procedural",
+   "why": "A list of sensor readings."
+  },
+  "victron-power": {
+   "level": "procedural",
+   "why": "Every power reading in a place chosen once by hand."
+  },
+  "motion-speed": {
+   "level": "procedural",
+   "why": "Speed and position as measured, with the place's name as the map gives it."
+  },
+  "canvas-grades": {
+   "level": "procedural",
+   "why": "A card per course with the grade the school's system reports."
+  },
+  "school-calendar": {
+   "level": "procedural",
+   "why": "The term and the dates ahead, from the district's calendar."
+  },
+  "camera-wall": {
+   "level": "procedural",
+   "why": "It shows the cameras the recorder says have a moving person. Spotting the person is the recorder's own detector, not a language model."
+  },
+  "agenda": {
+   "level": "procedural",
+   "why": "The day's plan is read from the trip file and ordered by the clock."
+  }
+ }
+}

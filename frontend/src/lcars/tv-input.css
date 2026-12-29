@@ -1,0 +1,6 @@
+/* What the TV is on (TvInputKeys.tsx) is a reading in a bar, and the theme
+   colours it as one. */
+
+/* The photo frame's footer makes room for the keys: its captions stand
+   side by side, and those that do not fit are left out (.lc-seg.fit) */
+.lc-bar.bottom > .lc-seg.fit .lc-cap + .lc-cap { padding-left: 0; }

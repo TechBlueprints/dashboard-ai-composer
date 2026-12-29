@@ -1,0 +1,8 @@
+# Which config each host takes: the first line whose pattern matches the
+# host given to deploy.sh.
+#
+#   <host pattern>  <config, relative to this folder>  [host-setup-elsewhere]
+#
+# "host-setup-elsewhere" marks a host whose nginx site and sshd are set up by
+# something else: deploy.sh then leaves both alone.
+example-dashboard   config/example/dashboard.conf

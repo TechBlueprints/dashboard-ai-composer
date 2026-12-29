@@ -1,0 +1,47 @@
+/* What every live map of the LCARS screens shares (LiveMap.tsx): how it
+   lies under its frame, and its credit in the frame's bottom bar. The
+   owner, 2026-12-27: "on the maps portion of lcars, for credit I think we
+   could always show it in the bottom rail rather than on top of the map. I
+   also think the map should fill the area, and be wrapped under the column
+   and bars". */
+
+/* A map under its frame: a grid item of the frame that spans both columns,
+   behind the bars, the arm and the corners, cut to the frame's own outer
+   corners where it reaches them (the board's map: all of the frame; under
+   a map widget: the widget's rows, the kit's LiveGround.tsx). */
+.lc-frame:has(> .lc-map-under) {
+  isolation: isolate;
+}
+.lc-frame > .lc-b.lc-map-under {
+  grid-column: 1 / -1;
+  margin: 0;
+  z-index: -1;
+}
+.lc-frame.arm-right > .lc-b.lc-map-under {
+  border-radius: 0 var(--top, var(--ro)) var(--foot-r, var(--ro)) 0;
+}
+.lc-frame.arm-left > .lc-b.lc-map-under {
+  border-radius: var(--top, var(--ro)) 0 0 var(--foot-r, var(--ro));
+}
+.lc-map-under .leaflet-container {
+  inset: 0;
+  /* Square under the frame: the frame's own shapes are its edge */
+  border-radius: 0;
+}
+
+/* Whose map it is, in the frame's bottom bar (MapCreditLine): the words
+   the map's own credit says (lib/MapCredit.tsx), at the size they have on
+   a map. At the bar's open end, whatever else the bar says at the other;
+   in a short bar they stand on two lines, never cut. */
+.lc-bar.bottom .lc-cap.lc-map-credit {
+  flex: 0 1 auto;
+  order: -1;
+  min-width: 0;
+  margin-right: auto;
+  font-size: 1.5vh;
+  line-height: 1.05;
+  letter-spacing: 0.05em;
+  white-space: normal;
+  text-wrap: balance;
+  text-align: left;
+}

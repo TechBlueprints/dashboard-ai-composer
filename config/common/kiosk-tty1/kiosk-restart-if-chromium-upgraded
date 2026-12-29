@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run after apt-daily-upgrade: if the running kiosk Chromium's binary was replaced by an upgrade, end the tty1
+# session; getty auto-logs in again and .xinitrc starts X and Chromium (about 15 s of blank screen).
+# Only the dashboard user's Chromium and tty1 session are ever matched, never another user's browser.
+pid=$(pgrep -o -u dashboard -x chromium) || { echo "kiosk chromium not running"; exit 0; }
+case "$(readlink "/proc/$pid/exe")" in
+  *"(deleted)") ;;
+  *) echo "kiosk chromium (pid $pid) is current"; exit 0 ;;
+esac
+sid=
+for s in $(loginctl list-sessions --no-legend | awk '{print $1}'); do
+  [ "$(loginctl show-session "$s" -p Name --value)" = dashboard ] &&
+    [ "$(loginctl show-session "$s" -p TTY --value)" = tty1 ] && { sid=$s; break; }
+done
+[ -n "$sid" ] || { echo "no tty1 session for dashboard found"; exit 1; }
+echo "chromium binary replaced under pid $pid: restarting kiosk session $sid"
+loginctl terminate-session "$sid"

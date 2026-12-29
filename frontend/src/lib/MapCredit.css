@@ -1,0 +1,26 @@
+/* A map's credit (MapCredit.tsx): quiet, but it can be read. In the map's
+   lower left corner, over whatever the map stacks inside itself, and sized
+   by the map it stands on. */
+.map-credit {
+  position: absolute;
+  inset: 0;
+  z-index: 1001;
+  container-type: size;
+  pointer-events: none;
+}
+.map-credit > p {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  margin: 0;
+  /* Two short lines and not one long one; more in a narrow map, where it
+     leaves the other corner free */
+  width: max-content;
+  max-width: min(64cqw, 52ch);
+  padding: 0.25em 0.6em 0.3em;
+  background: rgb(8 9 11 / 0.72);
+  color: #c4c9d6;
+  font-size: clamp(10px, 3.4cqmin, 1.4vh);
+  line-height: 1.25;
+  text-align: left;
+}

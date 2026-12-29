@@ -1,0 +1,28 @@
+# A deployment of your own (deploy.sh reads it from here unless
+# DASHBOARD_DEPLOYMENT names another folder): hosts, configs, layouts.
+# It is yours and may name your hosts, so it is not kept in this repository.
+/deployment/
+.build/
+
+# Secrets never belong in a repository, nor where somebody is and when
+secrets.conf
+*.env
+*cookies*.txt
+itinerary.json*
+# Real answers of real services (RECORD_FIXTURES=1): positions, grades, names
+server/tests/fixtures/recorded/*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# The page
+node_modules/
+dist/
+*.tsbuildinfo
+
+.DS_Store

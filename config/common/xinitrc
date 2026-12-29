@@ -1,0 +1,46 @@
+#!/bin/bash
+
+# === DISABLE ALL SCREEN BLANKING/POWER MANAGEMENT ===
+xset s off          # Disable screensaver
+xset s noblank      # Don't blank the screen
+xset -dpms          # Disable DPMS (Energy Star) power management
+xset s 0 0          # Set screensaver timeout to 0
+
+# Hide cursor when idle
+unclutter -idle 0.5 -root &
+
+# Start window manager
+openbox &
+
+# Wait for window manager
+sleep 2
+
+# Keep disabling blanking every 5 minutes (belt and suspenders)
+while true; do
+    xset s off s noblank -dpms
+    sleep 300
+done &
+
+# Launch Chromium in kiosk mode
+chromium \
+    --kiosk \
+    --no-first-run \
+    --disable-infobars \
+    --disable-session-crashed-bubble \
+    --disable-features=TranslateUI \
+    --noerrdialogs \
+    --disable-pinch \
+    --overscroll-history-navigation=0 \
+    --check-for-update-interval=31536000 \
+    --disable-component-update \
+    --disable-background-networking \
+    --disable-sync \
+    --disable-default-apps \
+    --disable-extensions \
+    --disable-hang-monitor \
+    --disable-popup-blocking \
+    --disable-prompt-on-repost \
+    --disable-restore-session-state \
+    --start-fullscreen \
+    --start-maximized \
+    http://localhost/

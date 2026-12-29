@@ -1,0 +1,66 @@
+Dashboard AI Composer
+Copyright 2026 Clint Goudie
+
+This product includes software and documents developed for the
+"Dashboard AI Composer" project and is licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+-------------------------------------------------------------------------------
+The LCARS look
+-------------------------------------------------------------------------------
+
+The whole-screen look this project brings (frontend/src/lcars/) is drawn with
+"LCARS AI Composer" (https://github.com/TechBlueprints/lcars-ai-composer,
+Apache License 2.0), a fan-made interface kit by the same author, inspired by
+the LCARS computer displays of "Star Trek". That project's NOTICE says whose
+design LCARS is and what the kit does and does not take from it. Nothing in
+this repository is copied from a Star Trek production: it holds no artwork,
+footage, logos, sounds or fonts from the shows or films.
+
+-------------------------------------------------------------------------------
+Places and services named
+-------------------------------------------------------------------------------
+
+One part of this project is for visitors to the Walt Disney World
+Resort: it knows the outlines of four theme parks, so that it can say which
+park a position is in, and it names them on the day's plan
+(server/providers/poi/parks.py, docs/ITINERARY.md). This project is not
+affiliated with, sponsored by or endorsed by The Walt Disney Company. The
+park names are trademarks of their owner and are used only to say which
+place is meant. No artwork, logo or text of theirs is here.
+
+Providers in server/providers/ read services run by others (weather,
+maps, photos, a school's learning system, routers, power systems, parental
+controls). Each service's name is its owner's, used only to say which service
+a provider reads. A provider is not that service's own software, and using
+one is subject to that service's terms. The Google Photos provider reaches a
+personal library through an unofficial client (below); it is optional and
+off unless it is configured.
+
+-------------------------------------------------------------------------------
+Third-party software
+-------------------------------------------------------------------------------
+
+The server runs on the Python standard library alone.
+
+The page is built with the packages listed, each with its licence, in
+frontend/public/third-party-licences.txt (written by
+frontend/scripts/third-party-licences.mjs). They are fetched when the page
+is built and are not part of this repository. Most are under the MIT, ISC,
+BSD or Apache 2.0 licences; the fonts are under the SIL Open Font License
+1.1. Two are under a licence that is not a standard open-source licence:
+
+  react-leaflet and its part @react-leaflet/core, Hippocratic License 2.1
+  (https://firstdonoharm.dev/version/2/1/license.html), which adds conditions
+  about human rights to the terms of use. A page built from this project
+  carries both packages and their terms.
+
+Optional, installed only by who wants the provider that uses it, and not
+part of this repository:
+
+  gpwc (google_photos_web_client), MIT licence,
+  https://github.com/xob0t/google_photos_web_client
+  (server/requirements-google-photos.txt)
+
+Maps are drawn from map data (c) OpenStreetMap contributors and from tile
+services chosen in the configuration, each under its own terms.

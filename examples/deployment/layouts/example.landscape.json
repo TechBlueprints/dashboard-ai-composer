@@ -1,0 +1,17 @@
+{
+  "schema": "layout/v2",
+  "dashboard": "example",
+  "formFactor": "landscape",
+  "theme": {"nightMode": "auto"},
+  "states": {
+    "home": {
+      "slots": [
+        {"pane": "clock", "weight": 1},
+        {"group": [
+          {"pane": "weather-current", "weight": 1},
+          {"pane": "forecast", "weight": 2}
+        ], "direction": "column", "weight": 2}
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# Optional dependencies for the Google Photos personal-library photo provider.
+#
+# Requires Python 3.10+ (gpwc uses match/case). Install on the host that builds
+# the spool / runs the POI photo chain:
+#     pip install -r requirements-google-photos.txt
+#
+# gpwc = google_photos_web_client (MIT), an unofficial Google Photos web
+# client. Not on PyPI; pinned to a reviewed commit for reproducibility.
+# To update, bump the SHA below to a newer commit on main and re-test.
+gpwc @ https://github.com/xob0t/google_photos_web_client/archive/651aa268d50529cb6128c8a42c9cd4ce668f2189.zip
+
+# gpwc's own runtime deps (declared in its pyproject; listed for clarity/pinning).
+requests>=2.28
+lxml>=4.9
