@@ -213,7 +213,8 @@ class SpoolScheduler:
             if source is not None and not isinstance(source, dict):
                 source = {"provider": str(source)}
 
-            self._store.write(name, data, source=source, persist=spec.persist)
+            self._store.write(name, data, source=source, persist=spec.persist,
+                              quiet=spec.quiet)
 
             if source and source.get("degraded"):
                 # Don't hot-loop the upgrade path if the LLM probe flaps:

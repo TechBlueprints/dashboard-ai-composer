@@ -9,6 +9,8 @@
  * boot (offline resilience, same role as the old safeFetch cache).
  */
 
+import type { FeedCard } from "./feedCard";
+
 export interface FeedEnvelope<T = unknown> {
   feed: string;
   version: string;
@@ -17,6 +19,8 @@ export interface FeedEnvelope<T = unknown> {
   /** `read`: when the readings are from, where that is not when they were
    *  fetched; `stand_in`: they are a fixed copy and no reading (feedAge.ts). */
   source: Record<string, unknown>;
+  /** How old the data may be, and the units and lines of its readings (feedCard.ts). */
+  card?: FeedCard;
   data: T;
 }
 

@@ -13,7 +13,8 @@
  *    the usual UV scale, and an icon with the temperature for each time
  *    of day (an hour already past is estimated from the day's high and
  *    low, as the default pane does).
- * Gusts, a cold low and likely rain take their levels from levels.ts.
+ * Gusts, a cold low and likely rain take their levels from the lines the feed
+ * brings, and every figure its unit (lib/feedCard.ts).
  * Weather too old to be shown as now says so in the bottom bar, and no day
  * is then called today; more than a day old it is drawn dark.
  *
@@ -27,7 +28,6 @@
 
 import type { ReactNode } from "react";
 import { dayLabel, dayName, daysAhead, estimateTemp, hourOf, peakUv, weatherIcon } from "../lib/weather";
-import { cToF } from "../panes/WeatherCurrentPane";
 import {
   Caption,
   Frame,
@@ -41,10 +41,10 @@ import {
   type RowDemand,
   type State,
 } from "lcars-ai-composer";
+import { levelAt, shownAt, type Level } from "../lib/feedCard";
 import { useOldData } from "../lib/useFeed";
 import { nowDate } from "./clock";
 import { Lamp, Stale, type Tone } from "./kit";
-import { LINES, toneOf } from "./levels";
 import { useLcarsFeed } from "./sample";
 
 interface Hour {
@@ -84,8 +84,8 @@ interface Weather {
     sea_level_pressure?: number;
     pressure_trend?: string;
     dew_point?: number;
-    /** Open-Meteo feeds (the portable dashboard): wind_speed and, there,
-     *  wind_gust are km/h; Tempest's wind_avg and wind_gust are m/s. */
+    /** The wind from a forecast service; from a station it is wind_avg. The
+     *  feed's card says which unit each is in. */
     wind_speed?: number;
     pressure?: number;
   };
@@ -109,34 +109,15 @@ export function useEnvironmentDemand(): RowDemand {
   return { min: WIDE_ROWS, want: WIDE_ROWS, max: 1 + WIDE_PRIORITY.length };
 }
 
-const mph = (mps?: number) => (mps == null ? null : Math.round(mps * 2.237));
-const mphFromKmh = (kmh?: number) => (kmh == null ? null : Math.round(kmh * 0.6214));
 /** An icon slug as words, for feeds whose days carry no conditions text. */
 const iconWords = (icon?: string) => icon?.replace(/-(day|night)$/, "").replace(/-/g, " ");
-const deg = (c?: number | null) => {
-  const f = cToF(c);
-  return f == null ? "--" : `${f}°`;
-};
 const clock = (epoch?: number) =>
   epoch == null
     ? "--"
     : new Date(epoch * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
 
-/** The UV index on its usual scale: 0–2 low, 3–5 moderate, 6–7 high,
- *  8–10 very high, 11 and up extreme. */
-const UV_LEVELS: Array<[max: number, key: string, word: string]> = [
-  [2, "low", "Low"],
-  [5, "mod", "Moderate"],
-  [7, "high", "High"],
-  [10, "vhigh", "Very high"],
-  [Infinity, "extreme", "Extreme"],
-];
-const uvLevel = (uv: number) => UV_LEVELS.find(([max]) => Math.round(uv) <= max)!;
-/** How grave each level of the index is: the pill takes that state's colour. */
-const UV_STATE: Record<string, State> = { low: "normal", mod: "concern", high: "warning", vhigh: "serious", extreme: "crisis" };
-/** The index for a pill, and the state that colours it. */
-const uvPill = (uv: number) => ({ pill: String(Math.round(uv)), pillState: UV_STATE[uvLevel(uv)[1]] });
-
+/** What each level of the UV index is called. */
+const UV_WORDS: Record<Level, string> = { normal: "Low", concern: "Moderate", warning: "High", serious: "Very high", crisis: "Extreme" };
 
 const PERIODS = [
   { label: "Morning", hour: 8 },
@@ -151,13 +132,6 @@ const darkCell = ({ glyph, figure, minor, text, pill }: ReadoutGridCell): Readou
   text: [figure ?? text ?? pill, minor].filter(Boolean).join(" / "),
   state: "idle",
 });
-
-/** A level as the kit's widgets take it. */
-const stateOf = (tone: Tone): State => stateFor(tone);
-const freezeTone = (c?: number | null): State => {
-  const f = cToF(c);
-  return f == null ? "normal" : stateOf(toneOf(f, LINES.lowTemp));
-};
 
 export function LcarsEnvironmentPane({
   arm = "left",
@@ -187,7 +161,15 @@ export function LcarsEnvironmentPane({
   /** The place the readings are for, when the weather feed does not say. */
   place?: string;
 }) {
-  const { data: w, sample } = useLcarsFeed<Weather>("weather");
+  const { data: w, card, sample } = useLcarsFeed<Weather>("weather");
+  /** A temperature as people read it. */
+  const deg = (path: string, value?: number | null) => {
+    const f = shownAt(card, path, value);
+    return f == null ? "--" : `${f}°`;
+  };
+  const level = (path: string, value?: number | null): State => levelAt(card, path, value);
+  /** The index for a pill, and the state that colours it. */
+  const uvPill = (uv: number) => ({ pill: String(Math.round(uv)), pillState: level("current_conditions.uv", uv) });
   const old = useOldData("weather");
   const gone = !!old?.gone;
   const c = w?.current_conditions;
@@ -196,9 +178,8 @@ export function LcarsEnvironmentPane({
   const days = sample ? read.slice(0, 3) : daysAhead(read, nowDate());
   const hourly = w?.forecast?.hourly ?? [];
   // Current conditions: one status line per arm row.
-  const metric = c?.wind_avg == null && c?.wind_speed != null;
-  const wind = metric ? mphFromKmh(c?.wind_speed) : mph(c?.wind_avg);
-  const gust = (metric ? mphFromKmh(c?.wind_gust) : mph(c?.wind_gust)) ?? 0;
+  const wind = shownAt(card, "current_conditions.wind_avg", c?.wind_avg) ?? shownAt(card, "current_conditions.wind_speed", c?.wind_speed);
+  const gust = shownAt(card, "current_conditions.wind_gust", c?.wind_gust) ?? 0;
   const uv = c?.uv ?? 0;
   const pressure = c?.sea_level_pressure ?? c?.pressure;
   const join = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(" · ");
@@ -212,15 +193,15 @@ export function LcarsEnvironmentPane({
     {
       label: "Wind",
       line: c ? `${c.wind_direction_cardinal ?? ""} ${wind ?? "--"}${gust > (wind ?? 0) ? `–${gust}` : ""} mph`.trim() : "--",
-      tone: toneOf(gust, LINES.gusts),
+      tone: level("current_conditions.wind_gust", c?.wind_gust),
     },
     {
       label: "Humidity",
-      line: c ? join(`${c.relative_humidity ?? "--"}%`, c.dew_point != null && `dew ${deg(c.dew_point)}`) : "--",
+      line: c ? join(`${c.relative_humidity ?? "--"}%`, c.dew_point != null && `dew ${deg("current_conditions.dew_point", c.dew_point)}`) : "--",
       own: c ? `Humidity ${c.relative_humidity ?? "--"}%` : "--",
     },
     { label: "Pressure", line: pressure != null ? join(`${Math.round(pressure)} mb`, c?.pressure_trend) : "--" },
-    { label: "UV", line: c ? uvLevel(uv)[2] : "--" },
+    { label: "UV", line: c ? UV_WORDS[levelAt(card, "current_conditions.uv", uv)] : "--" },
   ];
 
   // Forecast rows: a label and one cell per day.
@@ -235,7 +216,7 @@ export function LcarsEnvironmentPane({
       // Hours already past drop out of the hourly feed: estimate them
       const temp = h ? h.air_temperature : estimateTemp(d, at);
       if (temp == null) return { text: "—", state: "idle" };
-      return { glyph: h ? weatherIcon(h.icon, h.conditions) : weatherIcon(d.icon, d.conditions), figure: deg(temp) };
+      return { glyph: h ? weatherIcon(h.icon, h.conditions) : weatherIcon(d.icon, d.conditions), figure: deg("forecast.hourly[].air_temperature", temp) };
     },
   ];
   const daily: Array<[string, (d: Day) => Cell]> = [
@@ -243,9 +224,9 @@ export function LcarsEnvironmentPane({
       "Hi / Lo",
       (d) => ({
         glyph: weatherIcon(d.icon, d.conditions),
-        figure: deg(d.air_temp_high),
-        minor: deg(d.air_temp_low),
-        minorState: freezeTone(d.air_temp_low),
+        figure: deg("forecast.daily[].air_temp_high", d.air_temp_high),
+        minor: deg("forecast.daily[].air_temp_low", d.air_temp_low),
+        minorState: level("forecast.daily[].air_temp_low", d.air_temp_low),
       }),
     ],
     ...(hasPrecip
@@ -254,7 +235,7 @@ export function LcarsEnvironmentPane({
             "Precip",
             (d: Day) => ({
               text: `${d.precip_probability ?? 0}%`,
-              state: stateOf(toneOf(d.precip_probability ?? 0, LINES.rain)),
+              state: level("forecast.daily[].precip_probability", d.precip_probability),
             }),
           ] as [string, (d: Day) => Cell],
         ]
@@ -277,13 +258,13 @@ export function LcarsEnvironmentPane({
 
   // The kit's two widgets draw it (lcars-ai-composer): a reading panel for
   // what it is like now, a readout grid for the days
-  const figure = c ? { value: deg(c.air_temperature), state: gone ? ("idle" as const) : freezeTone(c.air_temperature) } : undefined;
-  const feels = c ? [{ id: "feels", label: "Feels", value: deg(c.feels_like) }] : [];
+  const figure = c ? { value: deg("current_conditions.air_temperature", c.air_temperature), state: gone ? ("idle" as const) : level("current_conditions.air_temperature", c.air_temperature) } : undefined;
+  const feels = c ? [{ id: "feels", label: "Feels", value: deg("current_conditions.feels_like", c.feels_like) }] : [];
   const lineOf = (r: (typeof now)[number], text: string): ReadingLine => ({
     id: r.label,
     label: r.label,
     text,
-    state: gone ? "idle" : r.tone && stateOf(r.tone),
+    state: gone ? "idle" : r.tone && stateFor(r.tone),
     ...(c && r.label === "Sky" ? { glyph: weatherIcon(c.icon, c.conditions) } : {}),
   });
   // On the arm's rows: a line a reading, the UV's with its pill

@@ -81,6 +81,7 @@ sources = tempest, open-meteo
 | `[family-filter] blocked_words` | Names or words, comma-separated, that drop a place from the board beside the built-in list: the adult venues of your own area, for instance | Only the built-in list, which knows national chains |
 | `[overpass] servers` | The OpenStreetMap search servers (Overpass) to ask for places, comma-separated, one after the other. Each one asked is told the position | Three public ones (`server/providers/overpass.py`) |
 | `[server] bind` | The address the server answers on. `0.0.0.0` lets the network past nginx | `127.0.0.1`, for nginx on the same box |
+| `[lines] <name>` | Your own line for a kind of reading, such as `grade = concern < 80, warning < 70` ([FEED_CARDS.md](FEED_CARDS.md#the-table-of-lines)) | The table `server/providers/lines.json` |
 | `[feeds] modules` | Python modules that add the deployment's own feeds (`docs/REGISTRY_AND_EXTENSIONS.md`) | Only the server's own feeds |
 
 The camera wall's pictures come from Frigate, through the same site as the page. Its nginx needs two more

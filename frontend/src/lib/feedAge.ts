@@ -11,47 +11,32 @@
  * a router or a position last read earlier, a power system that has been off),
  * else `updated` (when they were fetched). A feed marked `source.stand_in` is a
  * fixed copy from the server's configuration and never counts as now.
+ *
+ * How old is too old is the server's to say, on the feed's card (feedCard.ts).
  */
 
+import { agesOf } from "./feedCard.ts";
 import type { FeedEnvelope } from "./feedStore";
-
-/** How old each feed's data may be, in minutes: a little more than the longest
- *  it takes to come round again while its source answers. A feed that is not
- *  here is held back on purpose at times (the places nearby, while moving) or
- *  says itself when it is from; `useOldData` takes a limit for any other. */
-export const MAY_BE: Record<string, number> = {
-  gps: 2,
-  motion: 2,
-  peplink: 3,
-  // Usually sent to its maker's service every 15 minutes, and read there every 5
-  victron: 30,
-  weather: 60,
-  canvas: 60,
-  // Read every six hours
-  "school-calendar": 24 * 60,
-};
-
-/** After this long nothing in a reading is worth acting on. */
-const GONE_MINUTES = 24 * 60;
 
 export interface OldData {
   /** When the data is from. Not known for a stand-in without a date. */
   asOf: Date | null;
   /** It is a fixed copy, shown because nothing was ever read. */
   standIn: boolean;
-  /** It says nothing of now: a stand-in, or more than a day old. A pane then
+  /** It says nothing of now: a stand-in, or older than its card allows at all (a day). A pane then
    *  draws it dark, with no warnings of its own, beside saying that it is old. */
   gone: boolean;
 }
 
-export function oldData(envelope: FeedEnvelope | null, now: Date, minutes = Infinity): OldData | null {
+export function oldData(envelope: FeedEnvelope | null, now: Date): OldData | null {
   if (!envelope) return null;
   const { read, stand_in } = envelope.source ?? {};
+  const may = agesOf(envelope.card);
   const at = new Date(typeof read === "string" ? read : envelope.updated);
   const asOf = isNaN(at.getTime()) ? null : at;
   if (stand_in) return { asOf, standIn: true, gone: true };
   const age = asOf ? (now.getTime() - asOf.getTime()) / 60_000 : 0;
-  return age > minutes ? { asOf, standIn: false, gone: age > GONE_MINUTES } : null;
+  return age > may.old ? { asOf, standIn: false, gone: age > may.gone } : null;
 }
 
 /** What a pane says of old data. */

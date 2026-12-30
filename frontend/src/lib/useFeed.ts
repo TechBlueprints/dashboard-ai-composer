@@ -8,7 +8,8 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { MAY_BE, oldData, type OldData } from "./feedAge";
+import type { FeedCard } from "./feedCard";
+import { oldData, type OldData } from "./feedAge";
 import { feedStore, type FeedEnvelope } from "./feedStore";
 
 export function useFeedEnvelope<T = unknown>(
@@ -30,17 +31,22 @@ export function useFeed<T = unknown>(feed: string): T | null {
   return envelope ? envelope.data : null;
 }
 
+/** What the server says of a feed's readings: their units and lines (feedCard.ts). */
+export function useFeedCard(feed: string): FeedCard | null {
+  return useFeedEnvelope(feed)?.card ?? null;
+}
+
 /** How often a pane that says how old its data is looks at the clock. */
 const LOOK_EVERY_MS = 20_000;
 
 /** When a feed's data is from, if that is too long ago to be shown as now;
  *  null while it is good, and while there is none (feedAge.ts). */
-export function useOldData(feed: string, minutes = MAY_BE[feed]): OldData | null {
+export function useOldData(feed: string): OldData | null {
   const envelope = useFeedEnvelope(feed);
   const [, look] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => look((n) => n + 1), LOOK_EVERY_MS);
     return () => window.clearInterval(timer);
   }, []);
-  return oldData(envelope, new Date(), minutes);
+  return oldData(envelope, new Date());
 }

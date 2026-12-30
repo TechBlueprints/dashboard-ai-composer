@@ -12,7 +12,8 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { cssUrl } from "../lib/cssUrl";
-import { useFeed } from "../lib/useFeed";
+import { levelAt, shownAt, type FeedCard, type Level } from "../lib/feedCard";
+import { useFeed, useFeedCard } from "../lib/useFeed";
 import {
   dayLabel,
   daysAhead,
@@ -24,7 +25,6 @@ import {
   type ForecastDay,
   type ForecastHour,
 } from "../lib/weather";
-import { cToF } from "./WeatherCurrentPane";
 
 interface NearbyPlaceData {
   place?: { name?: string } | null;
@@ -85,14 +85,15 @@ function iconFor(slug?: string): string {
   return emoji === "🌡️" ? "🌤️" : emoji;
 }
 
-/** UV levels: 0-2 Low, 3-5 Moderate, 6-7 High, 8-10 Very High, 11+ Extreme */
-function uvClass(uv: number): string {
-  if (uv <= 2) return "uv-low";
-  if (uv <= 5) return "uv-moderate";
-  if (uv <= 7) return "uv-high";
-  if (uv <= 10) return "uv-very-high";
-  return "uv-extreme";
-}
+/** The class of each level of the UV index. */
+const UV_CLASS: Record<Level, string> = {
+  normal: "uv-low",
+  concern: "uv-moderate",
+  warning: "uv-high",
+  serious: "uv-very-high",
+  crisis: "uv-extreme",
+};
+const uvClass = (card: FeedCard | null, uv: number) => UV_CLASS[levelAt(card, "current_conditions.uv", uv)];
 
 function getAqiClass(aqi: number): string {
   if (aqi <= 50) return "aqi-good";
@@ -186,6 +187,7 @@ function getCurrentAqi(aqiData: AqiData, now: Date): number | null {
 
 export function WelcomePane() {
   const weather = useFeed<WeatherData>("weather");
+  const card = useFeedCard("weather");
   const nearby = useFeed<NearbyPlaceData>("nearby-place");
   const activities = useFeed<ActivitiesData>("activities");
   const photosData = useFeed<PhotosData>("airstream-photos");
@@ -299,8 +301,8 @@ export function WelcomePane() {
 
   // ---- Current conditions ----
   const current = weather?.current_conditions;
-  const tempF = cToF(current?.air_temperature);
-  const feelsF = cToF(current?.feels_like);
+  const tempF = shownAt(card, "current_conditions.air_temperature", current?.air_temperature);
+  const feelsF = shownAt(card, "current_conditions.feels_like", current?.feels_like);
   const uvNow = current ? current.uv || 0 : null;
   const aqiNow = getCurrentAqi(aqiData, now);
 
@@ -370,7 +372,7 @@ export function WelcomePane() {
                 <span className="uv-inline">
                   UV{" "}
                   <span
-                    className={`uv-value ${uvNow != null ? uvClass(uvNow) : "uv-low"}`}
+                    className={`uv-value ${uvNow != null ? uvClass(card, uvNow) : "uv-low"}`}
                   >
                     {uvNow != null ? uvNow : "--"}
                   </span>
@@ -399,8 +401,8 @@ export function WelcomePane() {
               {/* High/Low row with UV, AQI, and Pollen */}
               <div className="forecast-time-label">Hi / Lo</div>
               {daily.map((day, dayIdx) => {
-                const highF = cToF(day.air_temp_high);
-                const lowF = cToF(day.air_temp_low);
+                const highF = shownAt(card, "forecast.daily[].air_temp_high", day.air_temp_high);
+                const lowF = shownAt(card, "forecast.daily[].air_temp_low", day.air_temp_low);
                 const uv = peakUv(hourly, day);
                 const peakAqi = getPeakAqiForDay(aqiData, dayIdx);
                 const peakPollen = getPeakPollenForDay(aqiData, dayIdx);
@@ -419,7 +421,7 @@ export function WelcomePane() {
                       /{lowF != null ? lowF : "--"}°
                     </span>
                     <div className="forecast-badges">
-                      <span className={`forecast-uv ${uvClass(uv)}`}>
+                      <span className={`forecast-uv ${uvClass(card, uv)}`}>
                         UV {uv}
                       </span>
                       {peakAqi != null && (
@@ -445,7 +447,7 @@ export function WelcomePane() {
                   {daily.map((day, dayIdx) => {
                     // An hour that is over is not in the forecast: an estimate from the day's high and low
                     const hour = hourOf(hourly, day, period.hour);
-                    const temp = cToF(hour ? hour.air_temperature : estimateTemp(day, period.hour));
+                    const temp = shownAt(card, "forecast.hourly[].air_temperature", hour ? hour.air_temperature : estimateTemp(day, period.hour));
                     return (
                       <div className="forecast-cell" key={`p${pi}-d${dayIdx}`}>
                         <span className="forecast-cell-icon">{iconFor((hour ?? day).icon)}</span>

@@ -11,8 +11,8 @@
  */
 
 import type { ReactNode } from "react";
-import { useFeed } from "../lib/useFeed";
-import { celsiusToF, isFuelTank, meanCharge, percentGauge, powerLevelClass, type VictronData } from "./VictronPowerPane";
+import { useFeed, useFeedCard } from "../lib/useFeed";
+import { isFuelTank, meanCharge, percentGauge, powerLevelClass, temperaturesOf, type VictronData } from "./VictronPowerPane";
 
 /* ------------------------------------------------------------------ */
 /* Shared building blocks                                              */
@@ -151,6 +151,7 @@ const SHARED_CSS = `
 
 export function VictronBatteryPane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
   if (!data) return <Waiting />;
 
   const batteries = data.batteries ?? [];
@@ -174,7 +175,7 @@ export function VictronBatteryPane() {
             <Gauge
               key={`${name}-${i}`}
               label={name}
-              {...percentGauge(b.soc, "supply")}
+              {...percentGauge(card, "batteries[].soc", b.soc)}
               sub={sub || undefined}
             />
           );
@@ -182,7 +183,7 @@ export function VictronBatteryPane() {
         {agg && (
           <Gauge
             label="Bank"
-            {...percentGauge(avgSoc, "supply")}
+            {...percentGauge(card, "batteries[].soc", avgSoc)}
             warn={false}
             value={`${Math.abs(aggCurrent).toFixed(0)}A`}
             overlay={aggCurrent > 0 ? "⬆️" : aggCurrent < 0 ? "⬇️" : "⏸️"}
@@ -200,6 +201,7 @@ export function VictronBatteryPane() {
 
 export function VictronPropanePane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
   if (!data) return <Waiting />;
 
   const fuelTanks = (data.tanks ?? []).filter(isFuelTank);
@@ -211,7 +213,7 @@ export function VictronPropanePane() {
           <Gauge
             key={`${t.name}-${i}`}
             label={(t.name ?? "").replace("Propane ", "")}
-            {...percentGauge(t.level, "supply")}
+            {...percentGauge(card, "tanks[].level", t.level, t)}
           />
         ))}
       </div>
@@ -225,10 +227,11 @@ export function VictronPropanePane() {
 
 export function VictronWaterPane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
   if (!data) return <Waiting />;
 
   // Fresh: green when full, orange/red as it empties. Toilet/wash: waste
-  // semantics — orange/red as they FILL (tankLevelClass keys off the type).
+  // semantics — orange/red as they FILL (the card's line goes by the type).
   const waterTanks = (data.tanks ?? []).filter((t) => !isFuelTank(t));
 
   return (
@@ -238,7 +241,7 @@ export function VictronWaterPane() {
           <Gauge
             key={`${t.name}-${i}`}
             label={(t.name ?? "").replace(" Water", "")}
-            {...percentGauge(t.level, t.type ?? "")}
+            {...percentGauge(card, "tanks[].level", t.level, t)}
           />
         ))}
       </div>
@@ -252,6 +255,7 @@ export function VictronWaterPane() {
 
 export function VictronAcPane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
   if (!data) return <Waiting />;
 
   const mp = data.multiplus;
@@ -262,7 +266,7 @@ export function VictronAcPane() {
     const v = Math.abs(watts ?? 0);
     const pct = Math.min(100, (v / (acMax / 2)) * 100);
     return (
-      <Gauge key={label} label={label} pct={pct} value={`${Math.round(v)}W`} cls={powerLevelClass(pct)} />
+      <Gauge key={label} label={label} pct={pct} value={`${Math.round(v)}W`} cls={powerLevelClass(card, pct)} />
     );
   };
 
@@ -294,6 +298,7 @@ export function VictronAcPane() {
 
 export function VictronDcPane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
   if (!data) return <Waiting />;
 
   const mp = data.multiplus;
@@ -318,11 +323,11 @@ export function VictronDcPane() {
                 label="Shore"
                 pct={shorePct}
                 value={`${Math.round(mpPower)}W`}
-                cls={powerLevelClass(shorePct)}
+                cls={powerLevelClass(card, shorePct)}
               />
             )}
             {data.alternator && (
-              <Gauge label="Alt" pct={altPct} value={`${Math.round(altPower)}W`} cls={powerLevelClass(altPct)} />
+              <Gauge label="Alt" pct={altPct} value={`${Math.round(altPower)}W`} cls={powerLevelClass(card, altPct)} />
             )}
             {(data.solar ?? []).map((s, i) => {
               const p = s.power ?? 0;
@@ -333,7 +338,7 @@ export function VictronDcPane() {
                   label={(s.name ?? "").substring(0, 4)}
                   pct={pct}
                   value={`${Math.round(p)}W`}
-                  cls={powerLevelClass(pct)}
+                  cls={powerLevelClass(card, pct)}
                 />
               );
             })}
@@ -342,13 +347,13 @@ export function VictronDcPane() {
         <div className="vsp-section">
           <div className="vsp-section-title">⚡ DC Out</div>
           <div className="vsp-gauges">
-            <Gauge label="Load" pct={loadPct} value={`${Math.round(dcLoad)}W`} cls={powerLevelClass(loadPct)} />
+            <Gauge label="Load" pct={loadPct} value={`${Math.round(dcLoad)}W`} cls={powerLevelClass(card, loadPct)} />
             {mpPower < 0 && (
               <Gauge
                 label="Inv"
                 pct={invPct}
                 value={`${Math.round(Math.abs(mpPower))}W`}
-                cls={powerLevelClass(invPct)}
+                cls={powerLevelClass(card, invPct)}
               />
             )}
           </div>
@@ -394,26 +399,10 @@ export function VictronDcdcPane() {
 
 export function VictronTempsPane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
   if (!data) return <Waiting />;
 
-  // Battery temps first, then the named sensors — all in °F like the old UI.
-  const temps: { name: string; f: number }[] = [];
-  for (const b of data.batteries ?? []) {
-    if (b.temperature != null) {
-      temps.push({
-        name: `${(b.name ?? "").replace("Shunt ", "").substring(0, 4)} Bat`,
-        f: celsiusToF(b.temperature),
-      });
-    }
-  }
-  for (const t of data.temperatures ?? []) {
-    if (t.temperature != null) {
-      temps.push({
-        name: (t.name ?? "").replace("Airstream ", "").substring(0, 8),
-        f: celsiusToF(t.temperature),
-      });
-    }
-  }
+  const temps = temperaturesOf(data, card);
 
   return (
     <SubPane name="victron-temps-pane" title="🌡️ Temps">

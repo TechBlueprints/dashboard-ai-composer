@@ -1,0 +1,26 @@
+{
+  "feed": "area-photos",
+  "title": "Family photos",
+  "about": "The family's own photos from around here.",
+  "called": ["our photos", "photos from here"],
+  "never_old_because": "A photo does not age",
+  "fields": {
+    "location_name": "The town they are near",
+    "matching": "How many there are",
+    "limit": {"is": "How many of them are shown at most", "model": false},
+    "pending": {"is": "How many have no name from the map yet", "model": false},
+    "photos[].id": {"is": "Its number", "model": false},
+    "photos[].name": "Where it was taken, and when",
+    "photos[].category": {"is": "Always memory", "model": false},
+    "photos[].lat": {"is": "Latitude", "unit": "°", "model": false},
+    "photos[].lon": {"is": "Longitude", "unit": "°", "model": false},
+    "photos[].year": "The year",
+    "photos[].photo_url": {"is": "Its address", "model": false},
+    "photos[].photo_source": {"is": "Whose library it is from", "model": false},
+    "photos[].is_memory": {"is": "Always true", "model": false},
+    "photos[].named": {"is": "Whether the map has named it", "model": false},
+    "photos[].osm_tag": {"is": "What kind of place that is on the map", "model": false},
+    "photos[].video_url": {"is": "Its moving part", "model": false},
+    "photos[].ratio": {"is": "Its width for its height", "model": false}
+  }
+}

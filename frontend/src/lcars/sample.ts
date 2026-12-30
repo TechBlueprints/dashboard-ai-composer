@@ -4,12 +4,17 @@
  * their bottom bars. The readings are a travel trailer's in winter; the place
  * is made up, and so are the hours its sun rises and sets.
  *
+ * Their cards are the server's own, written out by
+ * server/scripts/sample_cards.py; a server test fails when they are out of date.
+ *
  * Kept out of the feed store on purpose: the store mirrors what it holds
  * to localStorage, and sample data must never look like a cached feed.
  */
 
 import { createContext, useContext } from "react";
-import { useFeed } from "../lib/useFeed";
+import type { FeedCard } from "../lib/feedCard";
+import { useFeedEnvelope } from "../lib/useFeed";
+import cards from "./sample-cards.json";
 
 /** True under the mock-up harness: a missing feed falls back to a sample. */
 export const LcarsSampleContext = createContext(false);
@@ -103,11 +108,13 @@ const SAMPLES: Record<string, unknown> = {
 };
 
 /** A feed for an LCARS pane: live or cached data, else the sample under
- *  the mock-up harness. `sample` is true when the sample is what you got. */
-export function useLcarsFeed<T>(feed: string): { data: T | null; sample: boolean } {
-  const live = useFeed<T>(feed);
+ *  the mock-up harness. `sample` is true when the sample is what you got.
+ *  `card` has the units and lines of its readings (lib/feedCard.ts). */
+export function useLcarsFeed<T>(feed: string): { data: T | null; card: FeedCard | null; sample: boolean } {
+  const live = useFeedEnvelope<T>(feed);
   const allowSample = useContext(LcarsSampleContext);
-  if (live != null) return { data: live, sample: false };
+  if (live?.data != null) return { data: live.data, card: live.card ?? null, sample: false };
   const fallback = allowSample ? ((SAMPLES[feed] as T | undefined) ?? null) : null;
-  return { data: fallback, sample: fallback != null };
+  const card = fallback != null ? ((cards as unknown as Record<string, FeedCard>)[feed] ?? null) : null;
+  return { data: fallback, card, sample: fallback != null };
 }

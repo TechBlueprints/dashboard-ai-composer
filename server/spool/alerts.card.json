@@ -1,0 +1,11 @@
+{
+  "feed": "alerts",
+  "title": "Alerts",
+  "about": "What wants attention, in words, by the pane that shows it.",
+  "called": ["what is wrong", "is anything the matter"],
+  "never_old_because": "It is worked out every minute from the other feeds, and leaves out what is a day old",
+  "fields": {
+    "panes.*[].message": "What it is",
+    "panes.*[].severity": "info, warning or critical"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "feed": "airstream-photos",
+  "title": "Banner photos",
+  "about": "Pictures for the banner.",
+  "called": ["the banner"],
+  "never_old_because": "A picture does not age",
+  "fields": {
+    "photos[]": {"is": "The picture's address, where a source gives no more", "model": false},
+    "photos[].url": {"is": "The picture's address", "model": false},
+    "photos[].source": {"is": "Where it is from", "model": false},
+    "photos[].title": "What it shows",
+    "photos[].video_url": {"is": "Its moving part", "model": false},
+    "photos[].width": {"is": "Its width", "unit": "px", "model": false},
+    "photos[].height": {"is": "Its height", "unit": "px", "model": false}
+  }
+}

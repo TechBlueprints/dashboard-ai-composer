@@ -1,6 +1,7 @@
 """Feeds a deployment brings ([feeds] modules), and the model label every
 feed carries (providers/inference.py)."""
 
+import json
 import sys
 import types
 from unittest.mock import MagicMock
@@ -8,7 +9,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from providers import inference
+from providers.cards import Cards
 from spool import feeds as feeds_mod
+from spool.store import SpoolStore
 
 
 def _ctx(settings=None, log=None):
@@ -56,6 +59,38 @@ def test_a_deployment_module_adds_its_feed(cleanup):
     assert specs["pool-temperature"].inference == LABEL
     assert specs["pool-temperature"].fetch() == {"f": 81}
     assert not [line for line in log if "left out" in line]
+
+
+def test_a_deployments_feed_brings_its_card(cleanup, tmp_path):
+    """With its feed; one that is of another feed is refused, and one that is not
+    there is taken as it is, which the log says when its first data comes."""
+    card = tmp_path / "pool.card.json"
+    card.write_text(json.dumps({
+        "feed": "pool-temperature", "title": "Pool", "about": "The pool.", "old_after_minutes": 15,
+        "fields": {"f": {"is": "The water", "unit": "°F", "line": "inside_temp"}}}))
+
+    def register(ctx, add):
+        add("pool-temperature", lambda: {"f": 81}, "time=5m", inference=LABEL, card=card)
+        add("pool-cover", lambda: {"shut": True}, "time=5m", inference=LABEL)
+
+    def register_wrong(ctx, add):
+        add("pool-pump", lambda: 1, "time=5m", inference=LABEL, card=card)
+
+    _module("deployment_test_cards", register)
+    _module("deployment_test_wrong_card", register_wrong)
+    log = []
+    ctx = _ctx({"feeds.modules": "deployment_test_cards, deployment_test_wrong_card"}, log)
+    ctx.manual_location_name = ctx.manual_location_sub = ""
+    ctx.store = SpoolStore(str(tmp_path / "spool"), log_func=log.append, cards=Cards())
+    ctx.store.write("pool-temperature", {"f": 80})   # of the last run
+    names = [f.name for f in feeds_mod.build_feeds(ctx)]
+    assert {"pool-temperature", "pool-cover"} <= set(names) and "pool-pump" not in names
+    assert any("deployment_test_wrong_card left out" in line for line in log)
+    assert ctx.store.read("pool-temperature")["card"]["old_after_minutes"] == 15
+    ctx.store.write("pool-temperature", {"f": 82})
+    assert ctx.store.read("pool-temperature")["card"]["title"] == "Pool"   # the refused one changed nothing
+    ctx.store.write("pool-cover", {"shut": True})
+    assert any("pool-cover" in line and "no card" in line for line in log)
 
 
 @pytest.mark.parametrize("settings, built", [

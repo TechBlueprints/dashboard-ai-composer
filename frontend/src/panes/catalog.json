@@ -120,7 +120,7 @@
       "size": {"min": 0.06, "max": 0.25},
       "aspect": "any",
       "conflictsWith": ["victron-power"],
-      "alertHint": "battery below 20% (critical below 10%), or a gauge reading 0% suggesting a sensor fault"
+      "alertHint": "a battery low, or a gauge reading 0% suggesting a sensor fault"
     },
     {
       "name": "victron-propane",
@@ -131,7 +131,7 @@
       "size": {"min": 0.05, "max": 0.2},
       "aspect": "any",
       "conflictsWith": ["victron-power"],
-      "alertHint": "all propane tanks below 10%"
+      "alertHint": "all propane tanks low"
     },
     {
       "name": "victron-water",
@@ -142,7 +142,7 @@
       "size": {"min": 0.05, "max": 0.2},
       "aspect": "any",
       "conflictsWith": ["victron-power"],
-      "alertHint": "toilet tank nearly full (needs dumping) or fresh water low"
+      "alertHint": "a waste tank nearly full (needs dumping) or fresh water low"
     },
     {
       "name": "victron-ac",
@@ -185,7 +185,7 @@
       "size": {"min": 0.04, "max": 0.15},
       "aspect": "any",
       "conflictsWith": ["victron-power"],
-      "alertHint": "freezer above 20F, fridge above 45F, or battery compartment above 100F"
+      "alertHint": "freezer or fridge too warm, battery compartment too hot, or a room at freezing"
     },
     {
       "name": "victron-power",
@@ -214,7 +214,7 @@
       "inference": {"level": "procedural", "why": "A card per course with the grade the school's system reports."},
       "size": {"min": 0.1, "max": 0.25},
       "aspect": "prefer-landscape",
-      "alertHint": "any course grade at D or F"
+      "alertHint": "a course grade is low"
     },
     {
       "name": "school-calendar",

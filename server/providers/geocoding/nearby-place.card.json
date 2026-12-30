@@ -1,0 +1,14 @@
+{
+  "feed": "nearby-place",
+  "title": "Place",
+  "about": "The named place the dashboard is at.",
+  "called": ["where we are staying", "this place"],
+  "never_old_because": "A place does not age: it is looked up again after a move, and not while moving",
+  "fields": {
+    "place.name": "Its name",
+    "place.address": {"is": "Its address", "model": false},
+    "place.types[]": "What kind of place it is",
+    "lat": {"is": "Latitude", "unit": "°", "model": false},
+    "lon": {"is": "Longitude", "unit": "°", "model": false}
+  }
+}

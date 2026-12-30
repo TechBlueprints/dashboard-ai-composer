@@ -4,6 +4,7 @@ Pytest configuration and shared fixtures.
 Fixtures are reusable test setup/teardown components.
 """
 
+import functools
 import os
 import json
 import pytest
@@ -12,6 +13,40 @@ from unittest.mock import MagicMock
 # Add the server directory to the path
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+# =============================================================================
+# Every feed a test makes is held to its card (docs/FEED_CARDS.md)
+# =============================================================================
+
+def _hold_feeds_to_their_cards():
+    """Whatever test makes a feed by its own code, a field the feed's card does
+    not name fails it."""
+    from providers.cards import Cards
+    from spool import feeds
+    cards = Cards()
+
+    def held(feed, make):
+        @functools.wraps(make)
+        def made(*args, **kwargs):
+            fetch = make(*args, **kwargs)
+
+            @functools.wraps(fetch)
+            def fetched():
+                answer = fetch()
+                data = answer[0] if isinstance(answer, tuple) else answer
+                unnamed = cards.of(feed).unnamed(data) if data else []
+                assert unnamed == [], f"{feed}: its card does not name these"
+                return answer
+            return fetched
+        return made
+
+    for name in ("activities", "photos", "nearby_place", "gps", "itinerary", "motion", "peplink", "weather",
+                 "victron", "airstream_photos", "canvas", "school_calendar"):
+        setattr(feeds, f"_make_{name}_fetch", held(name.replace("_", "-"), getattr(feeds, f"_make_{name}_fetch")))
+
+
+_hold_feeds_to_their_cards()
 
 
 # =============================================================================

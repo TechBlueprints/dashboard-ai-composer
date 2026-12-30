@@ -9,6 +9,7 @@ This document is a **reference**: what provider types exist, which concrete prov
 - **Provider type**: a category (e.g. `weather`, `poi`, `llm`, `location`).
 - **Provider name**: an implementation registered under a type (e.g. `tempest`, `open-meteo`, `osm`, `openwebui`).
 - **Chain providers**: names ending in `-chain` are fallback chains (e.g. `weather-chain`), configured with `sources = ...`.
+- **Card**: what each field of a feed is, its unit, and how old it may be: `<feed>.card.json` beside the provider ([FEED_CARDS.md](FEED_CARDS.md)).
 - **Wrappers**: some provider specs can be wrapped (e.g. `cache(victron-chain, time=5m, stale=168h)`).
 
 ## Provider types

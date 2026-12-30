@@ -1,0 +1,15 @@
+{
+  "feed": "tv-cast",
+  "title": "TV mirrors",
+  "about": "The televisions that can show the second display as well.",
+  "called": ["the mirrors", "the other TVs"],
+  "never_old_because": "It is looked at every half minute, and a television that is gone is dropped from it",
+  "fields": {
+    "tvs[].id": {"is": "The television's number", "model": false},
+    "tvs[].name": "Its name",
+    "tvs[].status": "Whether it mirrors, is starting, or is off",
+    "tvs[].error": "What went wrong",
+    "max": {"is": "How many can mirror at once", "model": false},
+    "picture": {"is": "Whether there is a picture to send", "model": false}
+  }
+}

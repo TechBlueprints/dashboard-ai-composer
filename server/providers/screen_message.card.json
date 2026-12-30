@@ -1,0 +1,17 @@
+{
+  "feed": "message",
+  "title": "Message",
+  "about": "A message over the whole of every display.",
+  "called": ["the message"],
+  "never_old_because": "It carries the time it goes",
+  "fields": {
+    "id": {"is": "Its number", "model": false},
+    "text": "Its words",
+    "starts": {"is": "When it starts", "unit": "milliseconds since 1970", "model": false},
+    "until": {"is": "When it goes", "unit": "milliseconds since 1970", "model": false},
+    "sender": "Who it is from",
+    "person": {"is": "Whether that is a person", "model": false},
+    "streamed": {"is": "Of one that comes word by word: waiting for its first, growing, done, or broken off", "model": false},
+    "ended": {"is": "When its last word came", "unit": "milliseconds since 1970", "model": false}
+  }
+}

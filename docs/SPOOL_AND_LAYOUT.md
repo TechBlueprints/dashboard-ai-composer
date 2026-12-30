@@ -24,9 +24,11 @@ frontend (React SPA) <── /api/manifest + /api/feed/<name> <── HTTP layer
 
 ## Feeds
 
-A feed is one JSON envelope: `{feed, version, updated, source, data}`. What is no JSON (a date, a
+A feed is one JSON envelope: `{feed, version, updated, source, card, data}`. `card` has the units of the
+readings, the lines they change level at and how old they may be ([FEED_CARDS.md](FEED_CARDS.md)); a feed with
+nothing to say there has none. What is no JSON (a date, a
 set, not-a-number) is refused: the feed stays as it was, and the log says why.
-`version` is a hash of `data` — identical refetches don't bump it. Feed
+`version` is a hash of `data` and `card` — identical refetches don't bump it. Feed
 registration (server/spool/feeds.py `build_feeds`) is gated on the
 dashboard's config: no `[education]` section → no canvas feeds; no
 `[location]` → no gps/motion/weather/activities feeds and no MotionManager.
@@ -41,7 +43,7 @@ dashboard's config: no `[education]` section → no canvas feeds; no
 | photos | 30m / moved 1mi / new day, stopped only | |
 | nearby-place | 12h / moved 0.25mi, stopped only, network-gated | lodging + neighbourhood lookup |
 | airstream-photos | 24h | |
-| itinerary | 1m, only with `[itinerary] file` | today's plan from a local file ([format](ITINERARY.md)) |
+| itinerary | 1m, only with `[itinerary] file` | today's plan from a local file ([format](ITINERARY.md)), with the minutes until each thing |
 | canvas / school-calendar | 15m / 6h | only with `[education] provider` |
 | layout.\<formfactor\> | on catalog/config change; hourly LLM retry while on static fallback | |
 | config | startup | dashboard identity |
@@ -72,8 +74,8 @@ fetched. A feed that hands on readings from another time says so in its source
 
 In a pane, `useOldData("victron")` (frontend/src/lib/useFeed.ts) is null while
 the data may be shown as now, and else says when it is from, or that it is a
-stand-in. How old each feed may get is in frontend/src/lib/feedAge.ts, with the
-words for a moment. The LCARS frames say it in their bottom bars.
+stand-in. How old each feed may get is on its card ([FEED_CARDS.md](FEED_CARDS.md));
+the words for a moment are in frontend/src/lib/feedAge.ts. The LCARS frames say it in their bottom bars.
 
 ## HTTP surface
 
@@ -140,7 +142,8 @@ impossible by construction.
   descriptive text + severity per pane ("Toilet tank 88% — needs dumping",
   warning|critical). The LLM prompt includes them and must keep critically
   alerting panes directly visible; layouts regenerate when the alert set
-  changes (10-min cooldown).
+  changes (10-min cooldown). Where a reading becomes one is the table of
+  lines the screens draw by ([FEED_CARDS.md](FEED_CARDS.md#the-table-of-lines)).
 - **Schema** `layout/v2` (schema.py, stdlib-only): `states` (first matching
   `when` wins; when-less states form the dwell ring) → `slots`
   `[{pane|group|rotation, weight}]`. No grid, no areas.

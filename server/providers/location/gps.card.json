@@ -1,0 +1,14 @@
+{
+  "feed": "gps",
+  "title": "Position",
+  "about": "Where the dashboard is, and how fast it moves.",
+  "called": ["where we are", "the position"],
+  "old_after_minutes": 2,
+  "fields": {
+    "latitude": {"is": "Latitude", "unit": "°", "model": false},
+    "longitude": {"is": "Longitude", "unit": "°", "model": false},
+    "speed": {"is": "Speed", "unit": "m/s", "shown": "mph", "model": false},
+    "speed_mph": {"is": "Speed", "unit": "mph"},
+    "source": "What the position is from: a router's receiver, a phone mast, the trip's plan or the configuration"
+  }
+}

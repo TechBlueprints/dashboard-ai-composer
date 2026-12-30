@@ -1,0 +1,14 @@
+{
+  "feed": "layout",
+  "title": "Layout",
+  "about": "What stands where on a screen of one shape (providers/layout/schema.py).",
+  "called": ["the layout"],
+  "never_old_because": "It stands until another takes its place",
+  "fields": {
+    "schema": {"is": "The format's name", "model": false},
+    "dashboard": {"is": "Whose layout it is", "model": false},
+    "formFactor": {"is": "The shape of the screen", "model": false},
+    "theme": {"is": "Its colours", "model": false, "open": true},
+    "states": {"is": "What it shows, and when", "model": false, "open": true}
+  }
+}

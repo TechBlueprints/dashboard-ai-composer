@@ -1,10 +1,12 @@
 """Tests for the alert evaluators (spool/alerts.py)."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
-from spool.alerts import evaluate_alerts
+from providers.cards import Cards
+from spool.alerts import evaluate_alerts, say_old_settings
 from spool.store import SpoolStore
 
 
@@ -195,13 +197,41 @@ class TestQuietWhenHealthy:
     def test_empty_store_produces_no_alerts(self, store):
         assert evaluate_alerts(store) == {}
 
-    def test_config_overrides_thresholds(self, store):
-        class FakeConfig:
-            def get_float(self, key, default):
-                return {"alerts.waste_warning_level": 40.0}.get(key, default)
-
+    def test_a_deployments_own_line_counts(self, store):
+        config = SimpleNamespace(get_section=lambda name: {"waste": "serious >= 40"} if name == "lines" else {})
         store.write("victron", {"tanks": [
             {"name": "Toilet Water", "type": "Black water (sewage)", "level": 45},
         ]})
-        alerts = evaluate_alerts(store, FakeConfig())
-        assert _messages(alerts, "victron-water")
+        assert evaluate_alerts(store) == {}
+        assert _severities(evaluate_alerts(store, Cards(config)), "victron-water") == ["warning"]
+
+    def test_the_old_settings_are_said_not_passed_over(self):
+        log = []
+        say_old_settings(SimpleNamespace(get=lambda key, default=None: {"alerts.waste_warning_level": "40"}.get(key, default)), log.append)
+        assert len(log) == 1 and "waste_warning_level" in log[0] and "[lines]" in log[0]
+
+
+class TestTheSameLinesAsTheScreens:
+    """An alert is a reading the screens draw as serious or a crisis."""
+
+    def _of(self, store, **data):
+        store.write("victron", data)
+        return {pane: [(a["message"], a["severity"]) for a in alerts] for pane, alerts in evaluate_alerts(store).items()}
+
+    def test_fresh_water(self, store):
+        tank = lambda level: [{"name": "Main", "type": "Fresh water", "level": level}]
+        assert self._of(store, tanks=tank(25)) == {}
+        assert self._of(store, tanks=tank(24)) == {"victron-water": [("Fresh water down to 24%", "warning")]}
+        assert self._of(store, tanks=tank(14)) == {"victron-water": [("Fresh water down to 14%", "critical")]}
+
+    def test_propane_is_as_low_as_its_fullest_tank(self, store):
+        tanks = lambda *levels: [{"name": "P", "type": "LPG", "level": level} for level in levels]
+        assert self._of(store, tanks=tanks(9, 18)) == {
+            "victron-propane": [("All propane tanks are low, the fullest at 18%", "warning")]}
+        assert self._of(store, tanks=tanks(9, 8))["victron-propane"][0][1] == "critical"
+
+    def test_a_room_at_freezing(self, store):
+        room = lambda celsius: [{"name": "Bedroom", "temperature": celsius}]
+        assert self._of(store, temperatures=room(1)) == {}
+        assert self._of(store, temperatures=room(0)) == {
+            "victron-temps": [("Bedroom at 32°F — water freezes there", "critical")]}

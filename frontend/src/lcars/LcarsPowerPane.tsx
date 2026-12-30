@@ -12,8 +12,8 @@
  *    An idle row is a label with no value block. DC-DC converters are
  *    the dot row in the bottom bar.
  *
- * Same feed as the plain pane. Its levels are the LCARS screens' own
- * (levels.ts): four steps past normal where the plain pane has two.
+ * Same feed as the plain pane, and the same lines, which come with the feed
+ * (lib/feedCard.ts): four steps past normal where the plain pane has two.
  *
  * Readings too old to be shown as now say so in the bottom bar. More than a
  * day old, or never read (the fallback in the server's configuration), they
@@ -25,7 +25,6 @@
 
 import { Fragment, type ReactNode } from "react";
 import {
-  celsiusToF,
   isFuelTank,
   meanCharge,
   type Battery,
@@ -47,9 +46,9 @@ import {
   Seg,
   StatusLine,
 } from "lcars-ai-composer";
+import { crisisRange, levelAt, levelIn, lineOf, shownAt, type FeedCard } from "../lib/feedCard";
 import { useOldData } from "../lib/useFeed";
 import { Lamp, Stale, type Signal, type Tone } from "./kit";
-import { BATTERY_CRISIS_RANGE, LINES, tankCrisisRange, tankTone, toneOf } from "./levels";
 import { useLcarsFeed } from "./sample";
 
 /** What is said before the first readings have come. */
@@ -63,9 +62,9 @@ export const watts = (w: number) => `${Math.round(Math.abs(w))} W`;
 export const scaleEnd = (w: number) => (w >= 1000 ? `${(w / 1000).toFixed(1)} kW` : `${w} W`);
 
 /** A load's state: idle at zero, otherwise by how hard it runs. */
-function loadTone(w: number, max: number): Tone {
+function loadTone(card: FeedCard | null, w: number, max: number): Tone {
   if (Math.abs(w) < 1) return "idle";
-  return toneOf(Math.min(100, (Math.abs(w) / max) * 100), LINES.load);
+  return levelIn(card?.lines.load, Math.min(100, (Math.abs(w) / max) * 100));
 }
 /** A source's state: blue while it supplies power. */
 const sourceTone = (w: number): Tone => (Math.abs(w) < 1 ? "idle" : "active");
@@ -86,22 +85,21 @@ export const TEMP_MAX = 120;
 export const TEMP_MARKS = [0, 30, 60, 90, 120];
 export const TEMP_FREEZING = (32 / TEMP_MAX) * 100;
 
-const rangeOf = ([from, to]: [number, number]) => ({ from, to });
 /** A reading in per cent and its state. A sensor that says nothing is not at zero. */
-const levelOf = (percent: number | null | undefined, tone: (percent: number) => Tone) =>
+const gaugeOf = (card: FeedCard | null, path: string, percent: number | null | undefined, item?: object) =>
   percent == null
     ? { pct: 0, value: "--", state: "idle" as Tone }
-    : { pct: percent, value: `${Math.round(percent)}%`, state: tone(percent) };
-const batteryGauge = (b: Battery): GaugeSpec => ({
+    : { pct: percent, value: `${Math.round(percent)}%`, state: levelAt(card, path, percent, item) as Tone };
+const batteryGauge = (card: FeedCard | null) => (b: Battery): GaugeSpec => ({
   name: (b.name ?? "").replace(/^Shunt |^Battery /, "").replace(/ Side$/, ""),
-  ...levelOf(b.soc, (soc) => toneOf(soc, LINES.battery)),
+  ...gaugeOf(card, "batteries[].soc", b.soc),
   foot: b.voltage != null ? `${b.voltage.toFixed(2)} V` : undefined,
-  range: rangeOf(BATTERY_CRISIS_RANGE),
+  range: crisisRange(lineOf(card, "batteries[].soc")),
 });
-const tankGauge = (t: Tank): GaugeSpec => ({
+const tankGauge = (card: FeedCard | null) => (t: Tank): GaugeSpec => ({
   name: (t.name ?? "").replace(/^Propane | Water$/g, ""),
-  ...levelOf(t.level, (level) => tankTone(level, t.type ?? "")),
-  range: rangeOf(tankCrisisRange(t.type ?? "")),
+  ...gaugeOf(card, "tanks[].level", t.level, t),
+  range: crisisRange(lineOf(card, "tanks[].level", t)),
 });
 
 /** Physical batteries only: the aggregate is the bank row, and SeeLevel
@@ -110,20 +108,20 @@ const batteriesOf = (data: VictronData) => (data.batteries ?? []).filter((b) => 
 
 /** The trailer's stores as clusters of gauges. `gone`: readings that say
  *  nothing of now, drawn with nothing lit. */
-export function storeClusters(data: VictronData, gone: boolean) {
+export function storeClusters(data: VictronData, card: FeedCard | null, gone: boolean) {
   const dark = (gauge: GaugeSpec): GaugeSpec => (gone ? { ...gauge, state: "idle", range: undefined } : gauge);
   const tanks = data.tanks ?? [];
   return {
-    battery: { name: "Battery", gauges: batteriesOf(data).map(batteryGauge).map(dark) },
-    propane: { name: "Propane", gauges: tanks.filter(isFuelTank).map(tankGauge).map(dark) },
-    water: { name: "Water", gauges: tanks.filter((t) => !isFuelTank(t)).map(tankGauge).map(dark) },
+    battery: { name: "Battery", gauges: batteriesOf(data).map(batteryGauge(card)).map(dark) },
+    propane: { name: "Propane", gauges: tanks.filter(isFuelTank).map(tankGauge(card)).map(dark) },
+    water: { name: "Water", gauges: tanks.filter((t) => !isFuelTank(t)).map(tankGauge(card)).map(dark) },
   };
 }
 
 /** The battery bank: its charge, its level and what it is doing. */
-export function bankOf(data: VictronData): { charge: string; tone: Tone; line: string } {
+export function bankOf(data: VictronData, card: FeedCard | null): { charge: string; tone: Tone; line: string } {
   const batteries = batteriesOf(data);
-  const bank = levelOf(meanCharge(batteries) ?? data.battery_aggregate?.soc, (soc) => toneOf(soc, LINES.battery));
+  const bank = gaugeOf(card, "batteries[].soc", meanCharge(batteries) ?? data.battery_aggregate?.soc);
   const amps = data.battery_aggregate?.current ?? 0;
   const v = batteries.find((b) => b.voltage != null)?.voltage;
   const volts = v != null ? ` · ${v.toFixed(1)} V` : "";
@@ -163,8 +161,8 @@ export const chargers = (data: VictronData, gone: boolean) => (data.dcdc ?? []).
 
 /** What the power frames say, row by row: what the bank, the shore line and
  *  the charger are doing, each flow of power, and each temperature. */
-export function distributionOf(data: VictronData): { status: StatusRow[]; flow: FlowRow[]; thermal: ThermalRow[] } {
-  const bank = bankOf(data);
+export function distributionOf(data: VictronData, card: FeedCard | null): { status: StatusRow[]; flow: FlowRow[]; thermal: ThermalRow[] } {
+  const bank = bankOf(data, card);
 
   const mp = data.multiplus;
   const onShore = mp?.on_shore ?? false;
@@ -217,7 +215,7 @@ export function distributionOf(data: VictronData): { status: StatusRow[]; flow: 
     | undefined;
   const altW = alt?.output_power ?? (alt?.output_current ?? 0) * (alt?.output_voltage ?? 0);
   // A load lights brighter the harder it is working; a source, the more it makes.
-  const load = (label: string, w: number, max: number) => ({ label, w, max, tone: loadTone(w, max), signal: "load" as Signal });
+  const load = (label: string, w: number, max: number) => ({ label, w, max, tone: loadTone(card, w, max), signal: "load" as Signal });
   const source = (label: string, w: number, max: number) => ({ label, w, max, tone: sourceTone(w), signal: "generate" as Signal });
   const flow: FlowRow[] = [
     load("AC out", acOut, acMax),
@@ -228,13 +226,15 @@ export function distributionOf(data: VictronData): { status: StatusRow[]; flow: 
   ].map((r) => ({ ...r, lit: r.tone !== "idle" && litLevel(Math.abs(r.w) / r.max) }));
 
   // Thermal rows: label, value, and a bar on a shared scale. Freezing
-  // inside the trailer needs attention.
+  // inside the trailer needs attention. The refrigerator, the freezer and the
+  // outside have lines too, which only the alerts go by so far.
   const temps = (data.temperatures ?? []).filter((t) => t.temperature != null);
   const thermal = THERMAL.flatMap(([match, label, interior]) => {
     const t = temps.find((x) => (x.name ?? "").toLowerCase().includes(match));
     if (!t) return [];
-    const f = celsiusToF(t.temperature!);
-    return [{ label, f, tone: (interior && f <= 32 ? "alert" : "normal") as Tone }];
+    const f = shownAt(card, "temperatures[].temperature", t.temperature);
+    if (f == null) return [];
+    return [{ label, f, tone: (interior ? levelAt(card, "temperatures[].temperature", t.temperature, t) : "normal") as Tone }];
   });
 
   return { status, flow, thermal };
@@ -248,7 +248,7 @@ export function LcarsPowerPane({
   /** A key in the first frame's bottom bar. */
   foot?: ReactNode;
 }) {
-  const { data, sample } = useLcarsFeed<VictronData>("victron");
+  const { data, card, sample } = useLcarsFeed<VictronData>("victron");
   const gone = !!useOldData("victron")?.gone;
   // What says nothing of now is drawn dark, whatever it read
   const drawn = (tone: Tone): Tone => (gone ? "idle" : tone);
@@ -290,7 +290,7 @@ export function LcarsPowerPane({
     );
   }
 
-  const { status, flow, thermal } = distributionOf(data);
+  const { status, flow, thermal } = distributionOf(data, card);
 
   const rows = frameRows([status.length, flow.length, thermal.length]);
   const flow0 = status.length;
@@ -298,7 +298,7 @@ export function LcarsPowerPane({
   // The gauge bands share the row clusters' edges.
   const split = thermal.length ? thermal0 : Math.ceil(rows.n / 2);
 
-  const stores = storeClusters(data, gone);
+  const stores = storeClusters(data, card, gone);
 
   return (
     <>

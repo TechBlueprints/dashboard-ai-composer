@@ -81,10 +81,10 @@ export function LcarsStoresPane({
   /** A key in the bottom bar. */
   foot?: ReactNode;
 }) {
-  const { data, sample } = useLcarsFeed<VictronData>("victron");
+  const { data, card, sample } = useLcarsFeed<VictronData>("victron");
   const gone = !!useOldData("victron")?.gone;
-  const stores = data && storeClusters(data, gone);
-  const bank = data && bankOf(data);
+  const stores = data && storeClusters(data, card, gone);
+  const bank = data && bankOf(data, card);
   // Lying down, a store's row says which of the propane it is: no header does
   const lying = stores && !n ? [stores.propane.gauges.map((g) => ({ ...g, name: `Propane ${g.name}` })), stores.water.gauges] : [];
   const rows = frameRows(n ? [n] : data ? [1, ...lying.map((gauges) => gauges.length)] : [STORES_FLAT.n]);
@@ -170,10 +170,10 @@ export function LcarsStoresPane({
 const limitOf = ({ range }: GaugeSpec) => range && { at: range.from > 0 ? range.from : range.to, state: "crisis" as const };
 
 export function LcarsDistributionPane({ arm = "left", shade = "a", railLead, railEnd }: Standing) {
-  const { data } = useLcarsFeed<VictronData>("victron");
+  const { data, card } = useLcarsFeed<VictronData>("victron");
   const gone = !!useOldData("victron")?.gone;
   const drawn = (tone: Tone): Tone => (gone ? "idle" : tone);
-  const { status, flow, thermal } = data ? distributionOf(data) : { status: [], flow: [], thermal: [] };
+  const { status, flow, thermal } = data ? distributionOf(data, card) : { status: [], flow: [], thermal: [] };
   const rows = frameRows(data ? [status.length, flow.length, thermal.length] : [DISTRIBUTION_ROWS.n]);
   const flow0 = status.length;
   const thermal0 = flow0 + flow.length;

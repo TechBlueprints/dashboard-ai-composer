@@ -1,0 +1,11 @@
+{
+  "feed": "scheduler",
+  "title": "Scheduler",
+  "about": "A sign that the server still reads its feeds.",
+  "called": ["is the server working"],
+  "never_old_because": "No screen shows it",
+  "fields": {
+    "feeds[]": {"is": "The feeds it reads", "model": false},
+    "inflight[]": {"is": "The ones it is reading now", "model": false}
+  }
+}

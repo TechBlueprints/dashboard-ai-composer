@@ -1,0 +1,11 @@
+{
+  "feed": "llm-status",
+  "title": "Model",
+  "about": "Whether the language model answers.",
+  "called": ["is the AI there"],
+  "never_old_because": "It is asked every minute, and a page that hears nothing of it says nothing",
+  "fields": {
+    "state": "ok, unreachable or model-offline",
+    "detail": "What is wrong, in words"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "feed": "motion",
+  "title": "Speed",
+  "about": "Whether the dashboard is moving.",
+  "called": ["are we moving", "the speed"],
+  "old_after_minutes": 2,
+  "fields": {
+    "is_moving": "Whether it is on the road",
+    "speed_mph": {"is": "Speed", "unit": "mph"},
+    "last_stopped": {"is": "When it last stopped", "model": false},
+    "last_started_moving": {"is": "When it last set off", "model": false}
+  }
+}

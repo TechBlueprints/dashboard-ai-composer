@@ -5,32 +5,24 @@
  * that draws the whole screen has its own mark.
  */
 
-import { MAY_BE, staleWords } from "../lib/feedAge";
-import { useOldData } from "../lib/useFeed";
+import { staleWords } from "../lib/feedAge";
+import { useFeedCard, useOldData } from "../lib/useFeed";
 import { catalogEntry } from "../layout/constraints";
 
-/** What a feed's readings are, for a pane that has more than one feed. */
-const READING: Record<string, string> = {
-  gps: "Position",
-  motion: "Speed",
-  peplink: "Network",
-  victron: "Power",
-  weather: "Weather",
-  canvas: "School work",
-  "school-calendar": "School calendar",
-};
-
-/** The feeds of a pane that can be too old. The speed is as old as the position
- *  it follows from: one of them says it. */
+/** The feeds of a pane whose age is worth a word. The speed is as old as the
+ *  position it follows from: one of them says it. */
 export function agingFeeds(feeds: string[]): string[] {
-  return feeds.filter((feed) => feed in MAY_BE && !(feed === "motion" && feeds.includes("gps")));
+  return feeds.filter((feed) => !(feed === "motion" && feeds.includes("gps")));
 }
 
+/** `named`: with what the readings are, on a pane that has more than one feed. */
 function OldReading({ feed, named }: { feed: string; named: boolean }) {
   const old = useOldData(feed);
-  if (!old) return null;
+  const card = useFeedCard(feed);
+  // A feed whose data does not age has no time on its card
+  if (!old || !card?.old_after_minutes) return null;
   const words = staleWords(old, new Date());
-  return <div className="pane-old">{named ? `${READING[feed]} ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words}</div>;
+  return <div className="pane-old">{named ? `${card.title} ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words}</div>;
 }
 
 export function OldReadings({ pane }: { pane: string }) {

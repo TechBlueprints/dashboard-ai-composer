@@ -40,6 +40,7 @@ from providers.itinerary import get_itinerary
 from providers.layout import catalog as _catalog
 from providers.public_web import open_public
 
+from . import worked_out
 from .policy import RefreshPolicy
 from .store import SpoolStore
 
@@ -61,6 +62,9 @@ class FeedSpec:
                                            # default (60s)
     inference: Optional[Dict[str, str]] = None  # whether it needs a model:
                                                 # FEED_INFERENCE below
+    quiet: bool = False               # its data is new at every reading (it
+                                      # counts minutes): not a line in the log
+                                      # each time
 
 
 class NothingFound(Exception):
@@ -1491,7 +1495,7 @@ def _make_itinerary_fetch(ctx: FeedContext, itinerary):
             logged[0] = itinerary.error
             ctx.log(f"[itinerary] {itinerary.path}: {itinerary.error or 'readable again'}")
         view["unreadable"] = bool(itinerary.error)
-        return view
+        return worked_out.plan(view)
     return fetch
 
 
@@ -1541,7 +1545,7 @@ def _make_weather_fetch(ctx: FeedContext):
             return None
         if not result:
             return None
-        return (result, {"provider": "weather", "lat": lat, "lon": lon})
+        return (worked_out.weather(result), {"provider": "weather", "lat": lat, "lon": lon})
     return fetch
 
 
@@ -1566,10 +1570,10 @@ def _make_victron_fetch(ctx: FeedContext):
             # same figures without the mark were spooled by an older version.)
             kept = ctx.store.read("victron")
             if (kept and not (kept.get("source") or {}).get("stand_in")
-                    and kept.get("data") != data):
+                    and {k: v for k, v in (kept.get("data") or {}).items() if k != "worked_out"} != data):
                 return None
             source["stand_in"] = True
-        return (data, source)
+        return (worked_out.power(data), source)
     return fetch
 
 
@@ -1889,8 +1893,9 @@ def _add_deployment_feeds(ctx: FeedContext, add) -> None:
     modules, each with ``register_feeds(ctx, add)``.
 
     ``add`` is build_feeds' own: ``add(name, fetch, default_policy,
-    inference=label(level, why), **FeedSpec fields)``. A feed with no
-    inference label, or with the name of one already registered, is refused.
+    inference=label(level, why), card=<its card's file>, **FeedSpec fields)``.
+    A feed with no inference label, or with the name of one already registered,
+    is refused. One with no card (docs/FEED_CARDS.md) is taken, and the log says so.
     A module that cannot be loaded or that raises is logged and left out: a
     deployment's fault must not take the dashboard's own feeds down with it.
     """
@@ -1927,10 +1932,13 @@ def build_feeds(ctx: FeedContext, get_peplink_provider=None, tv_input=None,
     def configured(key: str) -> bool:
         return bool(ctx.config.get(key, ""))
 
-    def add(name, fetch, default_policy, inference=None, **kwargs):
+    cards = getattr(ctx.store, "cards", None)
+
+    def add(name, fetch, default_policy, inference=None, card=None, **kwargs):
         """Register a feed. ``inference`` says whether it needs a model
         (providers/inference.py); this tree's feeds take theirs from
-        FEED_INFERENCE. A feed with neither is refused."""
+        FEED_INFERENCE. A feed with neither is refused. ``card`` is the file of a
+        deployment's own feed's card (providers/cards.py)."""
         inference = inference or FEED_INFERENCE.get(name)
         problem = (_inference_fault(inference.get("level"), inference.get("why"))
                    if isinstance(inference, dict) else "inference label missing")
@@ -1938,6 +1946,9 @@ def build_feeds(ctx: FeedContext, get_peplink_provider=None, tv_input=None,
             raise ValueError(f"feed {name!r}: {problem}")
         if any(f.name == name for f in feeds):
             raise ValueError(f"feed {name!r} is already registered")
+        if card and cards:
+            cards.add(card, feed=name)
+            ctx.store.describe_again(name)
         feeds.append(FeedSpec(
             name=name,
             fetch=fetch,
@@ -1976,7 +1987,7 @@ def build_feeds(ctx: FeedContext, get_peplink_provider=None, tv_input=None,
     # --- trip itinerary (a local file: cheap to look at every minute) --------
     if itinerary:
         add("itinerary", _make_itinerary_fetch(ctx, itinerary), "time=1m",
-            persist=False)
+            persist=False, quiet=True)
 
     # --- hardware ------------------------------------------------------------
     if get_peplink_provider and get_peplink_provider():
@@ -2062,9 +2073,12 @@ def build_feeds(ctx: FeedContext, get_peplink_provider=None, tv_input=None,
         add("llm-status", lambda: dict(ctx.llm_status()),
             "time=1m", persist=False)
 
-    from .alerts import evaluate_alerts
+    from .alerts import evaluate_alerts, say_old_settings
+    from providers.cards import Cards
+    say_old_settings(ctx.config, ctx.log)
+    alert_cards = None if cards else Cards(ctx.config, ctx.log)
     add("alerts",
-        lambda: {"panes": evaluate_alerts(ctx.store, ctx.config)},
+        lambda: {"panes": evaluate_alerts(ctx.store, cards or alert_cards)},
         "time=1m", persist=False)
 
     # --- layouts (one feed per form factor) -----------------------------------

@@ -6,9 +6,10 @@ Every feed is one file: <spool_dir>/<feed>.json. Writes are atomic
 
     {
       "feed": "activities",
-      "version": "a1b2c3d4e5f6",          # content hash of "data"
+      "version": "a1b2c3d4e5f6",          # content hash of "data" (and "card")
       "updated": "2026-07-03T14:03:22-04:00",    # when this data was produced
       "source": {"provider": "...", "lat": ..., "lon": ...},
+      "card": { ... },                     # how old it may be, its units and lines
       "data": { ... }                      # what the API serves
     }
 
@@ -16,6 +17,10 @@ A feed that hands on readings from another time than its fetch says so in its
 source: "read", the time they are from. One that hands on a fixed copy from the
 configuration has "stand_in": true. The manifest carries both, and the page says
 on the screen when data is old (frontend/src/lib/feedAge.ts).
+
+The card is the part of the feed's card a page needs (providers/cards.py); a
+feed that has nothing to say there has none. It counts in the version, so a page
+hears of a line that was moved.
 
 The version is a truncated sha256 of the canonical-JSON data, NOT a counter:
 a refresh that produces identical data does not bump the version, so the UI
@@ -43,8 +48,10 @@ def content_version(data: Any) -> str:
 class SpoolStore:
     """Thread-safe spool of per-feed envelopes with a manifest index."""
 
-    def __init__(self, spool_dir: str, log_func=None):
+    def __init__(self, spool_dir: str, log_func=None, cards=None):
         self._dir = spool_dir
+        self.cards = cards   # providers/cards.py; without them feeds go out bare
+        self._unnamed: Dict[str, set] = {}   # what the log has said of a feed's fields
         self._log = log_func or (lambda msg: None)
         self._lock = threading.Lock()
         # feed -> envelope. All reads are served from memory; disk exists so
@@ -70,16 +77,16 @@ class SpoolStore:
         and the feed stays as it was: no page could read it, and in `source` it would
         keep every page from the manifest.
         """
-        version = content_version(data)
         now = datetime.now().astimezone().isoformat(timespec="seconds")
 
-        envelope = {
+        envelope = self._with_card({
             "feed": feed,
-            "version": version,
+            "version": "",
             "updated": now,
             "source": source or {},
             "data": data,
-        }
+        })
+        version = envelope["version"]
         json.dumps(envelope, allow_nan=False)
 
         with self._lock:
@@ -94,6 +101,32 @@ class SpoolStore:
         if changed and not quiet:
             self._log(f"[spool] {feed} -> {version}")
         return changed
+
+    def _with_card(self, envelope: Dict) -> Dict:
+        """The envelope with its feed's card as it is now, and the version of both."""
+        feed, data = envelope["feed"], envelope["data"]
+        bare = {key: value for key, value in envelope.items() if key not in ("card", "data")}
+        card = self.cards.sent(feed, data) if self.cards else None
+        if self.cards:
+            self._look_for_unnamed(feed, data)
+        return {**bare, "version": content_version({"card": card, "data": data} if card else data),
+                **({"card": card} if card else {}), "data": data}
+
+    def _look_for_unnamed(self, feed: str, data: Any) -> None:
+        """Say once of each field that the feed's card does not name it."""
+        card = self.cards.of(feed)
+        said = self._unnamed.setdefault(feed, set())
+        new = [path for path in (card.unnamed(data) if card else ["(it has no card)"]) if path not in said]
+        if new:
+            said.update(new)
+            more = f" and {len(new) - 10} more" if len(new) > 10 else ""
+            self._log(f"[cards] {feed}: its card does not name {', '.join(new[:10])}{more}")
+
+    def describe_again(self, feed: str) -> None:
+        """Give a feed that is here already its card, which came after it."""
+        with self._lock:
+            if feed in self._envelopes:
+                self._envelopes[feed] = self._with_card(self._envelopes[feed])
 
     def touch(self, feed: str) -> None:
         """Refresh a feed's `updated` timestamp without changing its data.
@@ -198,6 +231,9 @@ class SpoolStore:
                 self._log(f"[spool] skipping malformed {name}")
                 continue
             feed = envelope.get("feed") or name[:-len(".json")]
+            # A deployment's feed gets its card when its module registers it
+            if self.cards and self.cards.of(feed):
+                envelope = self._with_card({**envelope, "feed": feed})
             self._envelopes[feed] = envelope
             self._volatile[feed] = False
             loaded += 1

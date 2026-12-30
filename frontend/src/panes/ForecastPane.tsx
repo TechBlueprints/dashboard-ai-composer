@@ -9,7 +9,8 @@
 
 import { Fragment, useEffect, useState } from "react";
 
-import { useFeed } from "../lib/useFeed";
+import { shownAt } from "../lib/feedCard";
+import { useFeed, useFeedCard } from "../lib/useFeed";
 import {
   dayLabel,
   daysAhead,
@@ -20,7 +21,7 @@ import {
   type ForecastDay,
   type ForecastHour,
 } from "../lib/weather";
-import { cToF, uvColor } from "./WeatherCurrentPane";
+import { uvColor } from "./WeatherCurrentPane";
 
 interface WeatherData {
   forecast?: {
@@ -38,6 +39,7 @@ const PERIODS: { label: string; hour: number }[] = [
 
 export function ForecastPane() {
   const weather = useFeed<WeatherData>("weather");
+  const card = useFeedCard("weather");
   // The days move on at midnight, whether or not there is a new forecast
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -68,8 +70,8 @@ export function ForecastPane() {
 
         <div className="fc-label">Hi / Lo</div>
         {daily.map((day, i) => {
-          const hi = cToF(day.air_temp_high);
-          const lo = cToF(day.air_temp_low);
+          const hi = shownAt(card, "forecast.daily[].air_temp_high", day.air_temp_high);
+          const lo = shownAt(card, "forecast.daily[].air_temp_low", day.air_temp_low);
           const uv = peakUv(hourly, day);
           return (
             <div className="fc-cell fc-hilo" key={`d${i}`}>
@@ -79,7 +81,7 @@ export function ForecastPane() {
                 <span className="fc-lo">/{lo != null ? lo : "--"}°</span>
               </span>
               <span className="fc-badges">
-                <span className="fc-badge" style={{ background: uvColor(uv) }}>
+                <span className="fc-badge" style={{ background: uvColor(card, uv) }}>
                   UV {uv}
                 </span>
                 {(day.precip_probability ?? 0) > 0 && (
@@ -95,7 +97,7 @@ export function ForecastPane() {
             <div className="fc-label">{period.label}</div>
             {daily.map((day, i) => {
               const h = hourOf(hourly, day, period.hour);
-              const temp = h ? cToF(h.air_temperature) : cToF(estimateTemp(day, period.hour));
+              const temp = shownAt(card, "forecast.hourly[].air_temperature", h ? h.air_temperature : estimateTemp(day, period.hour));
               const icon = h
                 ? weatherIcon(h.icon, h.conditions)
                 : weatherIcon(day.icon, day.conditions);

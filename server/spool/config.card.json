@@ -1,0 +1,15 @@
+{
+  "feed": "config",
+  "title": "Settings",
+  "about": "What the page has to know of its configuration.",
+  "called": ["the settings"],
+  "never_old_because": "It is written once, when the server starts",
+  "fields": {
+    "dashboard": "The dashboard's name",
+    "location_name": "The place's name, where the configuration sets one",
+    "location_sub": {"is": "A line under it", "model": false},
+    "family_name": {"is": "Whose dashboard it is, for the greeting", "private": true},
+    "camera_wall_default[]": {"is": "The cameras shown while nobody moves", "model": false},
+    "trip_plan": {"is": "Whether there is ever a trip plan here", "model": false}
+  }
+}

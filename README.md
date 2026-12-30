@@ -108,6 +108,7 @@ call. Keep it on a network you trust, and off the internet.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the parts fit
 - [docs/SPOOL_AND_LAYOUT.md](docs/SPOOL_AND_LAYOUT.md): feeds on disk, layouts, the pane catalogue
+- [docs/FEED_CARDS.md](docs/FEED_CARDS.md): what each reading is, its unit, and where it turns urgent
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) and [docs/CONFIGURATION.md](docs/CONFIGURATION.md): what there is and how to turn it on
 - [docs/REGISTRY_AND_EXTENSIONS.md](docs/REGISTRY_AND_EXTENSIONS.md): adding a provider, a feed, a pane, a page or a look from outside
 - [docs/DASHBOARD_MCP.md](docs/DASHBOARD_MCP.md): the MCP server

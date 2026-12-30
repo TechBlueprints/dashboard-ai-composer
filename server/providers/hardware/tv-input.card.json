@@ -1,0 +1,16 @@
+{
+  "feed": "tv-input",
+  "title": "TV input",
+  "about": "Which input the television on the second display is on.",
+  "called": ["the TV's input"],
+  "never_old_because": "It is looked at every ten seconds, and a key on the screen says what the last look saw",
+  "fields": {
+    "connected": "Whether a television listens",
+    "current": "Whose picture is on: the dashboard's, the one before it, or another",
+    "confirmed": {"is": "Whether the television said so itself", "model": false},
+    "address": {"is": "The dashboard's address on the cable", "model": false},
+    "active_address": {"is": "The address that is on", "model": false},
+    "previous_address": {"is": "The address to go back to", "model": false},
+    "previous_name": "What was on before"
+  }
+}

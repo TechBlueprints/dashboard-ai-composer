@@ -1,0 +1,25 @@
+{
+  "feed": "peplink",
+  "title": "Network",
+  "about": "The router: its lines to the internet, its private link home, and how many devices are on it.",
+  "called": ["the network", "the internet", "the wifi", "is the link home up"],
+  "old_after_minutes": 3,
+  "fields": {
+    "wan.order[]": {"is": "The lines' numbers, in the router's order", "model": false},
+    "wan.*.name": "The line's name",
+    "wan.*.enable": "Whether it is switched on",
+    "wan.*.type": "What kind of line it is",
+    "wan.*.statusLed": "Its light: green is in use, yellow is ready, red is down",
+    "wan.*.message": "Its state, in the router's words",
+    "wan.*.wifi.signal.level": "The Wi-Fi's strength, 0 to 5",
+    "wan.*.wifi.**": {"is": "What else the router says of the Wi-Fi", "model": false, "open": true},
+    "wan.*.wifi.signal.**": {"is": "What else the router says of the signal", "model": false, "open": true},
+    "wan.*.cellular.signalLevel": "The mobile signal's strength, 0 to 5",
+    "wan.*.cellular.**": {"is": "What else the router says of the mobile line", "model": false, "open": true},
+    "wan.*.**": {"is": "What else the router says of a line: the answer is handed on as it came", "model": false, "open": true},
+    "speedfusion.status": "The private link home: CONNECTED, or what is wrong",
+    "speedfusion.name": "The link's name",
+    "speedfusion.id": {"is": "The link's number", "model": false},
+    "clients": "How many devices are connected"
+  }
+}

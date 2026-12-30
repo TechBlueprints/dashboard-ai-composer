@@ -4,7 +4,8 @@
  * air_temperature / feels_like / conditions / icon, temps in °C).
  */
 
-import { useFeed } from "../lib/useFeed";
+import { levelAt, shownAt, type FeedCard, type Level } from "../lib/feedCard";
+import { useFeed, useFeedCard } from "../lib/useFeed";
 import { weatherIcon } from "../lib/weather";
 
 interface CurrentConditions {
@@ -22,23 +23,21 @@ interface WeatherData {
   location_name?: string;
 }
 
-/** Feed temps are °C; the dashboard displays °F (legacy behavior). */
-export function cToF(c?: number | null): number | null {
-  if (c == null || Number.isNaN(c)) return null;
-  return Math.round((c * 9) / 5 + 32);
-}
-
-/** UV index → badge color (legacy uv-low/…/uv-extreme classes). */
-export function uvColor(uv: number): string {
-  if (uv <= 2) return "var(--good)";
-  if (uv <= 5) return "#ffd166";
-  if (uv <= 7) return "var(--warn)";
-  if (uv <= 10) return "var(--bad)";
-  return "#b45cff";
-}
+/** A badge's colour for each level, those of the UV index: low, moderate, high,
+ *  very high, extreme. */
+const BADGE: Record<Level, string> = {
+  normal: "var(--good)",
+  concern: "#ffd166",
+  warning: "var(--warn)",
+  serious: "var(--bad)",
+  crisis: "#b45cff",
+};
+/** The colour of a UV index, by the feed's line. */
+export const uvColor = (card: FeedCard | null, uv: number) => BADGE[levelAt(card, "current_conditions.uv", uv)];
 
 export function WeatherCurrentPane() {
   const weather = useFeed<WeatherData>("weather");
+  const card = useFeedCard("weather");
   const current = weather?.current_conditions;
 
   if (!current) {
@@ -49,8 +48,8 @@ export function WeatherCurrentPane() {
     );
   }
 
-  const temp = cToF(current.air_temperature);
-  const feels = cToF(current.feels_like);
+  const temp = shownAt(card, "current_conditions.air_temperature", current.air_temperature);
+  const feels = shownAt(card, "current_conditions.feels_like", current.feels_like);
 
   return (
     <div className="pane weather-current-pane">
@@ -62,12 +61,12 @@ export function WeatherCurrentPane() {
       <div className="wc-feels">
         {feels != null && <span>Feels like {feels}°</span>}
         {current.uv != null && (
-          <span className="wc-badge" style={{ background: uvColor(current.uv) }}>
+          <span className="wc-badge" style={{ background: uvColor(card, current.uv) }}>
             UV {Math.round(current.uv)}
           </span>
         )}
         {current.aqi != null && (
-          <span className="wc-badge" style={{ background: uvColor(current.aqi / 20) }}>
+          <span className="wc-badge" style={{ background: uvColor(card, current.aqi / 20) }}>
             AQI {Math.round(current.aqi)}
           </span>
         )}

@@ -134,11 +134,14 @@ my-weather.endpoint = https://api.example.com
 A feed module:
 
 ```python
+from pathlib import Path
+
 from providers.inference import label
 
 def register_feeds(ctx, add):
     add("pool-temperature", lambda: {"f": read_sensor()}, "time=5m",
-        inference=label("procedural", "One reading from a sensor, passed on as it is."))
+        inference=label("procedural", "One reading from a sensor, passed on as it is."),
+        card=Path(__file__).with_name("pool.card.json"))   # its units, lines and age: FEED_CARDS.md
 ```
 
 What the second argument returns is the feed's data; or `(data, source)`, where `source` is a
@@ -191,6 +194,7 @@ names them in `REQUIRED_SETTINGS`, and the registry does not build it when one i
 
 ## Related docs
 
+- [FEED_CARDS.md](FEED_CARDS.md): what each field of a feed is, and the table of lines
 - `docs/CONFIGURATION.md`
 - `docs/PROVIDERS.md`
 

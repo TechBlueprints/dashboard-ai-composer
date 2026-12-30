@@ -43,6 +43,7 @@ CONFIG_FILE = os.environ.get("DASHBOARD_CONFIG_FILE", "/etc/dashboard/dashboard.
 SECRETS_FILE = os.environ.get("DASHBOARD_SECRETS_FILE", "/etc/dashboard/secrets.conf")
 
 from providers import ProviderFactory, load_config, overpass
+from providers.cards import Cards
 from providers.secrets import ChainedSecretsProvider, ConfFileSecretsProvider, EnvSecretsProvider
 from providers.motion import MotionManager
 from providers.registry import init_registry
@@ -1040,7 +1041,7 @@ def main():
         log(f"Manual location in effect: {MANUAL_LOCATION_NAME or 'unnamed'} "
             f"(until {last_day or 'it is removed from secrets.conf'})")
 
-    store = SpoolStore(SPOOL_DIR, log_func=log)
+    store = SpoolStore(SPOOL_DIR, log_func=log, cards=Cards(config, log))
 
     # Motion manager (GPS, motion, anchor tracking) — only for dashboards
     # with a configured location provider (the Canvas box has none)

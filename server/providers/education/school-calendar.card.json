@@ -1,0 +1,28 @@
+{
+  "feed": "school-calendar",
+  "title": "School calendar",
+  "about": "The school year: its terms, days off and events, from the district's calendar.",
+  "called": ["days off", "the school calendar", "the next break", "when does the term end"],
+  "old_after_minutes": 1440,
+  "fields": {
+    "term_dates[].title": "What it is",
+    "term_dates[].date": "The day",
+    "term_dates[].type": "The start, the middle or the end of a term",
+    "no_school_days[].title": "What it is",
+    "no_school_days[].date": "The first day off",
+    "no_school_days[].end_date": "The last day off",
+    "upcoming_events[].title": "What it is",
+    "upcoming_events[].date": "The day",
+    "upcoming_events[].all_day": {"is": "Whether it takes the whole day", "model": false},
+    "upcoming_events[].days_until": {"is": "Days until then", "unit": "days"},
+    "school_year_start": "The first day of school",
+    "school_year_end": "The last day of school",
+    "next_no_school.title": "The next day off",
+    "next_no_school.date": "Its first day",
+    "next_no_school.end_date": "Its last day",
+    "days_until_break": {"is": "Days until the next day off", "unit": "days"},
+    "current_term_start": "When this term began",
+    "current_term_end": "When this term ends",
+    "is_summer": "Whether it is the summer break"
+  }
+}

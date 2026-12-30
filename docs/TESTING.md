@@ -48,6 +48,7 @@ node --test "frontend/tests/*.test.ts"
 | `test_deploy_script.py` | `deploy.sh` against a folder that stands in for a host: a refused nginx site, a server that dies |
 | `test_example_deployment.py` | The deployment in `examples/` no longer working |
 | `test_server_requests.py` | What a request from the network can and cannot do |
+| `test_feed_cards.py` | A feed with a field its card does not name, or without a card. Every other test that makes a feed is held to its card too (`conftest.py`) |
 | `test_inference_labels.py` | A provider, feed or pane that does not say whether it needs a model |
 | `test_pane_catalog.py` | A pane in the catalogue that the page does not have, or the reverse |
 | `test_no_undefined_names.py` | A name that is used and never defined |

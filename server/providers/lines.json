@@ -1,0 +1,37 @@
+{
+  "_about": "Where a reading changes its level: the one table, for the page and for the alerts. A reading that is on no step is normal. Steps from the mildest: concern, warning, serious, crisis; each holds until the next one's line, and a step that is not written is never reached. 'unit' is the unit of the numbers here, and a reading in another is changed to it first; with 'round' it is rounded to a whole number first, as it is shown. A deployment sets its own under [lines] in dashboard.conf (docs/CONFIGURATION.md). Read by providers/cards.py.",
+
+  "battery": {"is": "The charge of a battery", "unit": "%",
+    "concern": "< 50", "warning": "< 30", "serious": "< 20", "crisis": "< 10"},
+  "fresh_water": {"is": "How full the fresh water tank is", "unit": "%",
+    "concern": "< 50", "warning": "< 35", "serious": "< 25", "crisis": "< 15"},
+  "propane": {"is": "How full a tank of propane or other fuel is", "unit": "%",
+    "concern": "< 40", "warning": "< 30", "serious": "< 20", "crisis": "< 10"},
+  "waste": {"is": "How full a grey or black tank is: worse as it fills", "unit": "%",
+    "concern": "> 50", "warning": "> 70", "serious": ">= 80", "crisis": ">= 90"},
+  "load": {"is": "A load, as a share of what its circuit can carry", "unit": "%",
+    "concern": "> 50", "warning": "> 65", "serious": "> 75", "crisis": "> 90"},
+
+  "gusts": {"is": "Gusts of wind", "unit": "mph", "round": true,
+    "concern": ">= 20", "warning": ">= 25", "serious": ">= 35", "crisis": ">= 45"},
+  "rain": {"is": "A day's chance of rain: never more than a warning", "unit": "%",
+    "concern": ">= 50", "warning": ">= 80"},
+  "low_temp": {"is": "The temperature outside: worse as it falls to freezing and past it", "unit": "°F", "round": true,
+    "concern": "<= 40", "warning": "<= 36", "serious": "<= 32", "crisis": "<= 28"},
+  "uv": {"is": "The UV index, on its usual scale: moderate, high, very high, extreme", "round": true,
+    "concern": ">= 3", "warning": ">= 6", "serious": ">= 8", "crisis": ">= 11"},
+
+  "inside_temp": {"is": "A temperature indoors: water freezes there", "unit": "°F", "round": true,
+    "crisis": "<= 32"},
+  "freezer": {"is": "The temperature in the freezer", "unit": "°F", "round": true,
+    "serious": "> 20"},
+  "fridge": {"is": "The temperature in the refrigerator", "unit": "°F", "round": true,
+    "serious": "> 45"},
+  "battery_bay": {"is": "The temperature where the batteries are", "unit": "°F", "round": true,
+    "serious": "> 100"},
+
+  "grade": {"is": "The score in a course", "unit": "%",
+    "serious": "< 70", "crisis": "< 60"},
+  "overdue": {"is": "How many assignments are overdue",
+    "serious": ">= 1", "crisis": ">= 3"}
+}

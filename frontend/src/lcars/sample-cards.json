@@ -1,0 +1,616 @@
+{
+ "victron": {
+  "title": "Power",
+  "old_after_minutes": 30,
+  "gone_after_minutes": 1440,
+  "fields": {
+   "batteries[].soc": {
+    "unit": "%",
+    "line": "battery"
+   },
+   "batteries[].voltage": {
+    "unit": "V"
+   },
+   "batteries[].current": {
+    "unit": "A"
+   },
+   "batteries[].temperature": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "batteries[].capacity_ah": {
+    "unit": "Ah"
+   },
+   "batteries[].health": {
+    "unit": "%"
+   },
+   "batteries[].min_cell_voltage": {
+    "unit": "V"
+   },
+   "batteries[].max_cell_voltage": {
+    "unit": "V"
+   },
+   "batteries[].min_cell_temp": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "batteries[].max_cell_temp": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "battery_aggregate.soc": {
+    "unit": "%",
+    "line": "battery"
+   },
+   "battery_aggregate.soc_min": {
+    "unit": "%",
+    "line": "battery"
+   },
+   "battery_aggregate.voltage": {
+    "unit": "V"
+   },
+   "battery_aggregate.current": {
+    "unit": "A"
+   },
+   "battery_aggregate.power": {
+    "unit": "W"
+   },
+   "battery_aggregate.capacity_ah": {
+    "unit": "Ah"
+   },
+   "battery_aggregate.health": {
+    "unit": "%"
+   },
+   "tanks[].level": {
+    "unit": "%",
+    "line": {
+     "by": "type",
+     "pick": [
+      [
+       "waste|grey|gray|black|sewage",
+       "waste"
+      ],
+      [
+       "fuel|lpg|propane|gasoline",
+       "propane"
+      ],
+      [
+       "",
+       "fresh_water"
+      ]
+     ]
+    }
+   },
+   "temperatures[].temperature": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": {
+     "by": "name",
+     "pick": [
+      [
+       "freezer",
+       "freezer"
+      ],
+      [
+       "fridge",
+       "fridge"
+      ],
+      [
+       "battery",
+       "battery_bay"
+      ],
+      [
+       "cabin|bedroom|electrical|tech",
+       "inside_temp"
+      ]
+     ]
+    }
+   },
+   "multiplus.ac_in_l1": {
+    "unit": "W"
+   },
+   "multiplus.ac_in_l2": {
+    "unit": "W"
+   },
+   "multiplus.ac_out_l1": {
+    "unit": "W"
+   },
+   "multiplus.ac_out_l2": {
+    "unit": "W"
+   },
+   "multiplus.dc_voltage": {
+    "unit": "V"
+   },
+   "multiplus.dc_current": {
+    "unit": "A"
+   },
+   "multiplus.dc_power": {
+    "unit": "W"
+   },
+   "multiplus.current_limit": {
+    "unit": "A"
+   },
+   "solar[].power": {
+    "unit": "W"
+   },
+   "solar[].voltage": {
+    "unit": "V"
+   },
+   "solar[].current": {
+    "unit": "A"
+   },
+   "solar[].yield_today": {
+    "unit": "kWh"
+   },
+   "solar[].max_watts": {
+    "unit": "W"
+   },
+   "dcdc[].input_voltage": {
+    "unit": "V"
+   },
+   "dcdc[].output_voltage": {
+    "unit": "V"
+   },
+   "dc_system": {
+    "unit": "W"
+   },
+   "ac_consumption.l1": {
+    "unit": "W"
+   },
+   "ac_consumption.l2": {
+    "unit": "W"
+   },
+   "alternator.input_voltage": {
+    "unit": "V"
+   },
+   "alternator.input_power": {
+    "unit": "W"
+   },
+   "alternator.output_voltage": {
+    "unit": "V"
+   },
+   "alternator.output_current": {
+    "unit": "A"
+   },
+   "alternator.output_power": {
+    "unit": "W"
+   },
+   "alternator.charged_ah": {
+    "unit": "Ah"
+   },
+   "worked_out.solar_watts": {
+    "unit": "W"
+   }
+  },
+  "lines": {
+   "battery": {
+    "unit": "%",
+    "steps": {
+     "concern": [
+      "<",
+      50
+     ],
+     "warning": [
+      "<",
+      30
+     ],
+     "serious": [
+      "<",
+      20
+     ],
+     "crisis": [
+      "<",
+      10
+     ]
+    }
+   },
+   "battery_bay": {
+    "unit": "°F",
+    "round": true,
+    "steps": {
+     "serious": [
+      ">",
+      100
+     ]
+    }
+   },
+   "freezer": {
+    "unit": "°F",
+    "round": true,
+    "steps": {
+     "serious": [
+      ">",
+      20
+     ]
+    }
+   },
+   "fresh_water": {
+    "unit": "%",
+    "steps": {
+     "concern": [
+      "<",
+      50
+     ],
+     "warning": [
+      "<",
+      35
+     ],
+     "serious": [
+      "<",
+      25
+     ],
+     "crisis": [
+      "<",
+      15
+     ]
+    }
+   },
+   "fridge": {
+    "unit": "°F",
+    "round": true,
+    "steps": {
+     "serious": [
+      ">",
+      45
+     ]
+    }
+   },
+   "inside_temp": {
+    "unit": "°F",
+    "round": true,
+    "steps": {
+     "crisis": [
+      "<=",
+      32
+     ]
+    }
+   },
+   "load": {
+    "unit": "%",
+    "steps": {
+     "concern": [
+      ">",
+      50
+     ],
+     "warning": [
+      ">",
+      65
+     ],
+     "serious": [
+      ">",
+      75
+     ],
+     "crisis": [
+      ">",
+      90
+     ]
+    }
+   },
+   "propane": {
+    "unit": "%",
+    "steps": {
+     "concern": [
+      "<",
+      40
+     ],
+     "warning": [
+      "<",
+      30
+     ],
+     "serious": [
+      "<",
+      20
+     ],
+     "crisis": [
+      "<",
+      10
+     ]
+    }
+   },
+   "waste": {
+    "unit": "%",
+    "steps": {
+     "concern": [
+      ">",
+      50
+     ],
+     "warning": [
+      ">",
+      70
+     ],
+     "serious": [
+      ">=",
+      80
+     ],
+     "crisis": [
+      ">=",
+      90
+     ]
+    }
+   }
+  }
+ },
+ "weather": {
+  "title": "Weather",
+  "old_after_minutes": 60,
+  "gone_after_minutes": 1440,
+  "fields": {
+   "location.lat": {
+    "unit": "°"
+   },
+   "location.lon": {
+    "unit": "°"
+   },
+   "latitude": {
+    "unit": "°"
+   },
+   "longitude": {
+    "unit": "°"
+   },
+   "timezone_offset_minutes": {
+    "unit": "min"
+   },
+   "current_conditions.time": {
+    "unit": "seconds since 1970"
+   },
+   "current_conditions.air_temperature": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": "low_temp"
+   },
+   "current_conditions.temperature": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": "low_temp"
+   },
+   "current_conditions.feels_like": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "current_conditions.dew_point": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "current_conditions.wet_bulb_temperature": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "current_conditions.wet_bulb_globe_temperature": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "current_conditions.delta_t": {
+    "unit": "°C difference"
+   },
+   "current_conditions.relative_humidity": {
+    "unit": "%"
+   },
+   "current_conditions.humidity": {
+    "unit": "%"
+   },
+   "current_conditions.uv": {
+    "line": "uv"
+   },
+   "current_conditions.uv_index": {
+    "line": "uv"
+   },
+   "current_conditions.wind_avg": {
+    "unit": "m/s",
+    "shown": "mph"
+   },
+   "current_conditions.wind_speed": {
+    "unit": "m/s",
+    "shown": "mph"
+   },
+   "current_conditions.wind_gust": {
+    "unit": "m/s",
+    "shown": "mph",
+    "line": "gusts"
+   },
+   "current_conditions.wind_direction": {
+    "unit": "°"
+   },
+   "current_conditions.sea_level_pressure": {
+    "unit": "mb"
+   },
+   "current_conditions.station_pressure": {
+    "unit": "mb"
+   },
+   "current_conditions.pressure": {
+    "unit": "mb"
+   },
+   "current_conditions.air_density": {
+    "unit": "kg/m³"
+   },
+   "current_conditions.solar_radiation": {
+    "unit": "W/m²"
+   },
+   "current_conditions.brightness": {
+    "unit": "lux"
+   },
+   "current_conditions.lightning_strike_last_distance": {
+    "unit": "km",
+    "shown": "mi"
+   },
+   "current_conditions.lightning_strike_last_epoch": {
+    "unit": "seconds since 1970"
+   },
+   "current_conditions.precip_accum_local_day": {
+    "unit": "mm",
+    "shown": "in"
+   },
+   "current_conditions.precip_accum_local_yesterday": {
+    "unit": "mm",
+    "shown": "in"
+   },
+   "current_conditions.precip_minutes_local_day": {
+    "unit": "min"
+   },
+   "current_conditions.precip_minutes_local_yesterday": {
+    "unit": "min"
+   },
+   "current_conditions.precip_probability": {
+    "unit": "%"
+   },
+   "forecast.daily[].day_start_local": {
+    "unit": "seconds since 1970"
+   },
+   "forecast.daily[].air_temp_high": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "forecast.daily[].air_temp_low": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": "low_temp"
+   },
+   "forecast.daily[].precip_probability": {
+    "unit": "%",
+    "line": "rain"
+   },
+   "forecast.daily[].uv_index_max": {
+    "line": "uv"
+   },
+   "forecast.daily[].sunrise": {
+    "unit": "seconds since 1970"
+   },
+   "forecast.daily[].sunset": {
+    "unit": "seconds since 1970"
+   },
+   "forecast.hourly[].time": {
+    "unit": "seconds since 1970"
+   },
+   "forecast.hourly[].air_temperature": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": "low_temp"
+   },
+   "forecast.hourly[].feels_like": {
+    "unit": "°C",
+    "shown": "°F"
+   },
+   "forecast.hourly[].relative_humidity": {
+    "unit": "%"
+   },
+   "forecast.hourly[].sea_level_pressure": {
+    "unit": "mb"
+   },
+   "forecast.hourly[].station_pressure": {
+    "unit": "mb"
+   },
+   "forecast.hourly[].precip": {
+    "unit": "mm",
+    "shown": "in"
+   },
+   "forecast.hourly[].precip_probability": {
+    "unit": "%",
+    "line": "rain"
+   },
+   "forecast.hourly[].uv": {
+    "line": "uv"
+   },
+   "forecast.hourly[].wind_avg": {
+    "unit": "m/s",
+    "shown": "mph"
+   },
+   "forecast.hourly[].wind_gust": {
+    "unit": "m/s",
+    "shown": "mph",
+    "line": "gusts"
+   },
+   "forecast.hourly[].wind_direction": {
+    "unit": "°"
+   },
+   "worked_out.coldest_24h.air_temperature": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": "low_temp"
+   },
+   "worked_out.freezes_at.air_temperature": {
+    "unit": "°C",
+    "shown": "°F",
+    "line": "low_temp"
+   }
+  },
+  "lines": {
+   "gusts": {
+    "unit": "mph",
+    "round": true,
+    "steps": {
+     "concern": [
+      ">=",
+      20
+     ],
+     "warning": [
+      ">=",
+      25
+     ],
+     "serious": [
+      ">=",
+      35
+     ],
+     "crisis": [
+      ">=",
+      45
+     ]
+    }
+   },
+   "low_temp": {
+    "unit": "°F",
+    "round": true,
+    "steps": {
+     "concern": [
+      "<=",
+      40
+     ],
+     "warning": [
+      "<=",
+      36
+     ],
+     "serious": [
+      "<=",
+      32
+     ],
+     "crisis": [
+      "<=",
+      28
+     ]
+    }
+   },
+   "rain": {
+    "unit": "%",
+    "steps": {
+     "concern": [
+      ">=",
+      50
+     ],
+     "warning": [
+      ">=",
+      80
+     ]
+    }
+   },
+   "uv": {
+    "round": true,
+    "steps": {
+     "concern": [
+      ">=",
+      3
+     ],
+     "warning": [
+      ">=",
+      6
+     ],
+     "serious": [
+      ">=",
+      8
+     ],
+     "crisis": [
+      ">=",
+      11
+     ]
+    }
+   }
+  }
+ }
+}

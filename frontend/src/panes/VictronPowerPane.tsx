@@ -6,7 +6,8 @@
  * charge-state badge. Feed: victron.
  */
 
-import { useFeed } from "../lib/useFeed";
+import { levelAt, levelIn, shownAt, type FeedCard, type Level } from "../lib/feedCard";
+import { useFeed, useFeedCard } from "../lib/useFeed";
 
 export interface Battery {
   name?: string;
@@ -66,39 +67,27 @@ export interface VictronData {
   battery_aggregate?: { soc?: number | null; current?: number | null };
 }
 
-/** Power gauges: greener when lower (load headroom). */
-export function powerLevelClass(percent: number): string {
-  if (percent <= 50) return "level-good";
-  if (percent <= 75) return "level-mid";
-  return "level-low";
-}
+/** The three colours a gauge has here, for the levels of the server's table. */
+const GAUGE: Record<Level, string> = {
+  normal: "level-good",
+  concern: "level-mid",
+  warning: "level-mid",
+  serious: "level-low",
+  crisis: "level-low",
+};
 
-/** Storage gauges: waste tanks are good when empty, supply when full. */
-export function tankLevelClass(level: number, type: string): string {
-  const isWaste = /waste|grey|gray|black|sewage/i.test(type);
-  if (isWaste) {
-    if (level <= 25) return "level-good";
-    if (level <= 75) return "level-mid";
-    return "level-low";
-  }
-  if (level >= 75) return "level-good";
-  if (level >= 25) return "level-mid";
-  return "level-low";
-}
-
-export function tankWarning(level: number, type: string): boolean {
-  const isWaste = /waste|grey|gray|black|sewage/i.test(type);
-  return isWaste ? level > 75 : level < 15;
-}
+/** A flow of power as a share of what its circuit can carry. */
+export const powerLevelClass = (card: FeedCard | null, percent: number) => GAUGE[levelIn(card?.lines.load, percent)];
 
 /** What a gauge draws of a reading in per cent. A sensor that says nothing is not at zero. */
-export function percentGauge(percent: number | null | undefined, type: string) {
+export function percentGauge(card: FeedCard | null, path: string, percent: number | null | undefined, item?: object) {
   if (percent == null) return { pct: 0, value: "--", cls: "", warn: false };
+  const level = levelAt(card, path, percent, item);
   return {
     pct: percent,
     value: `${Math.round(percent)}%`,
-    cls: tankLevelClass(percent, type),
-    warn: tankWarning(percent, type),
+    cls: GAUGE[level],
+    warn: level === "serious" || level === "crisis",
   };
 }
 
@@ -108,8 +97,13 @@ export function meanCharge(batteries: Battery[]): number | null {
   return known.length ? known.reduce((sum, soc) => sum + soc, 0) / known.length : null;
 }
 
-export function celsiusToF(c: number): number {
-  return Math.round((c * 9) / 5 + 32);
+/** The batteries' temperatures, then the named sensors', as people read them. */
+export function temperaturesOf(data: VictronData, card: FeedCard | null): { name: string; f: number }[] {
+  const read = [
+    ...(data.batteries ?? []).map((b) => ({ name: `${(b.name ?? "").replace("Shunt ", "").substring(0, 4)} Bat`, f: shownAt(card, "batteries[].temperature", b.temperature) })),
+    ...(data.temperatures ?? []).map((t) => ({ name: (t.name ?? "").replace("Airstream ", "").substring(0, 8), f: shownAt(card, "temperatures[].temperature", t.temperature) })),
+  ];
+  return read.flatMap(({ name, f }) => (f == null ? [] : { name, f }));
 }
 
 export const isFuelTank = (t: Tank) => /fuel|lpg|propane|gasoline/i.test(t.type ?? "");
@@ -149,6 +143,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 export function VictronPowerPane() {
   const data = useFeed<VictronData>("victron");
+  const card = useFeedCard("victron");
 
   if (!data) {
     return (
@@ -179,28 +174,11 @@ export function VictronPowerPane() {
     const v = Math.abs(watts ?? 0);
     const pct = Math.min(100, (v / (acMax / 2)) * 100);
     return (
-      <Gauge key={label} label={label} pct={pct} value={`${Math.round(v)}W`} cls={powerLevelClass(pct)} />
+      <Gauge key={label} label={label} pct={pct} value={`${Math.round(v)}W`} cls={powerLevelClass(card, pct)} />
     );
   };
 
-  // Battery temps first, then the named sensors — all in °F like the old UI.
-  const temps: { name: string; f: number }[] = [];
-  for (const b of batteries) {
-    if (b.temperature != null) {
-      temps.push({
-        name: `${(b.name ?? "").replace("Shunt ", "").substring(0, 4)} Bat`,
-        f: celsiusToF(b.temperature),
-      });
-    }
-  }
-  for (const t of data.temperatures ?? []) {
-    if (t.temperature != null) {
-      temps.push({
-        name: (t.name ?? "").replace("Airstream ", "").substring(0, 8),
-        f: celsiusToF(t.temperature),
-      });
-    }
-  }
+  const temps = temperaturesOf(data, card);
 
   const aggCurrent = agg?.current ?? 0;
   const avgSoc = meanCharge(batteries);
@@ -218,7 +196,7 @@ export function VictronPowerPane() {
                   : "";
               return (
                 <div className="v-gauge-wrap" key={`${name}-${i}`}>
-                  <Gauge label={name} {...percentGauge(b.soc, "supply")} />
+                  <Gauge label={name} {...percentGauge(card, "batteries[].soc", b.soc)} />
                   {sub && <div className="v-gauge-sub">{sub}</div>}
                 </div>
               );
@@ -227,7 +205,7 @@ export function VictronPowerPane() {
               <div className="v-gauge-wrap">
                 <Gauge
                   label="Bank"
-                  {...percentGauge(avgSoc, "supply")}
+                  {...percentGauge(card, "batteries[].soc", avgSoc)}
                   warn={false}
                   value={`${Math.abs(aggCurrent).toFixed(0)}A`}
                   overlay={aggCurrent > 0 ? "⬆️" : aggCurrent < 0 ? "⬇️" : "⏸️"}
@@ -240,7 +218,7 @@ export function VictronPowerPane() {
               <Gauge
                 key={`${t.name}-${i}`}
                 label={(t.name ?? "").replace("Propane ", "")}
-                {...percentGauge(t.level, "supply")}
+                {...percentGauge(card, "tanks[].level", t.level, t)}
               />
             ))}
           </Card>
@@ -249,7 +227,7 @@ export function VictronPowerPane() {
               <Gauge
                 key={`${t.name}-${i}`}
                 label={(t.name ?? "").replace(" Water", "")}
-                {...percentGauge(t.level, t.type ?? "")}
+                {...percentGauge(card, "tanks[].level", t.level, t)}
               />
             ))}
           </Card>
@@ -269,7 +247,7 @@ export function VictronPowerPane() {
                 label="Shore"
                 pct={Math.min(100, (mpPower / (currentLimit * 14)) * 100)}
                 value={`${Math.round(mpPower)}W`}
-                cls={powerLevelClass(Math.min(100, (mpPower / (currentLimit * 14)) * 100))}
+                cls={powerLevelClass(card, Math.min(100, (mpPower / (currentLimit * 14)) * 100))}
               />
             )}
             {data.alternator && (
@@ -277,7 +255,7 @@ export function VictronPowerPane() {
                 label="Alt"
                 pct={Math.min(100, (altPower / 1200) * 100)}
                 value={`${Math.round(altPower)}W`}
-                cls={powerLevelClass(Math.min(100, (altPower / 1200) * 100))}
+                cls={powerLevelClass(card, Math.min(100, (altPower / 1200) * 100))}
               />
             )}
             {(data.solar ?? []).map((s, i) => {
@@ -289,7 +267,7 @@ export function VictronPowerPane() {
                   label={(s.name ?? "").substring(0, 4)}
                   pct={pct}
                   value={`${Math.round(p)}W`}
-                  cls={powerLevelClass(pct)}
+                  cls={powerLevelClass(card, pct)}
                 />
               );
             })}
@@ -299,14 +277,14 @@ export function VictronPowerPane() {
               label="Load"
               pct={Math.min(100, (dcLoad / 2000) * 100)}
               value={`${Math.round(dcLoad)}W`}
-              cls={powerLevelClass(Math.min(100, (dcLoad / 2000) * 100))}
+              cls={powerLevelClass(card, Math.min(100, (dcLoad / 2000) * 100))}
             />
             {mpPower < 0 && (
               <Gauge
                 label="Inv"
                 pct={Math.min(100, (Math.abs(mpPower) / 3000) * 100)}
                 value={`${Math.round(Math.abs(mpPower))}W`}
-                cls={powerLevelClass(Math.min(100, (Math.abs(mpPower) / 3000) * 100))}
+                cls={powerLevelClass(card, Math.min(100, (Math.abs(mpPower) / 3000) * 100))}
               />
             )}
           </Card>

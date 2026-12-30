@@ -41,7 +41,8 @@ The page asks this every three seconds.
  "source": {}, "data": {}}
 ```
 
-`data` is what the panes draw. 404: no such feed on this dashboard. 503: it has not been fetched yet. The
+`data` is what the panes draw. Most feeds also have a `card`: units, lines and ages
+([FEED_CARDS.md](FEED_CARDS.md#what-the-page-gets)). 404: no such feed on this dashboard. 503: it has not been fetched yet. The
 version is the `ETag`. The feeds are listed in [SPOOL_AND_LAYOUT.md](SPOOL_AND_LAYOUT.md#feeds).
 
 ## Fetch again: `POST /api/refresh`

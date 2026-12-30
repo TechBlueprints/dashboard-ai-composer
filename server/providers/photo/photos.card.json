@@ -1,0 +1,17 @@
+{
+  "feed": "photos",
+  "title": "Photos",
+  "about": "Pictures of the place the dashboard is at.",
+  "called": ["pictures of this place"],
+  "never_old_because": "A picture does not age",
+  "fields": {
+    "location_name": "The place they are of",
+    "photos[]": {"is": "The picture's address, where a source gives no more", "model": false},
+    "photos[].url": {"is": "The picture's address", "model": false},
+    "photos[].source": {"is": "Where it is from", "model": false},
+    "photos[].title": "What it shows",
+    "photos[].video_url": {"is": "Its moving part", "model": false},
+    "photos[].width": {"is": "Its width", "unit": "px", "model": false},
+    "photos[].height": {"is": "Its height", "unit": "px", "model": false}
+  }
+}

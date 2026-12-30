@@ -56,5 +56,8 @@ left out, and a day that is not in the file shows "No plans for today".
 | `description`, `place`, `park`, `pass`, `party` | item | The small line under the name. `pass` is `single` or `multi`; `party` is a head count |
 | `source` | item | Who wrote the item: `my-plans` for a generated one, `playbook` for one from the trip notes, absent for one typed by hand |
 
+The server adds to each item the minutes until it starts, and to the plan the next item and the days left
+([FEED_CARDS.md](FEED_CARDS.md#worked-out-figures)).
+
 The day's flight is added by itself. A file that cannot be read leaves the last good
 plan on the screen, with a warning.
