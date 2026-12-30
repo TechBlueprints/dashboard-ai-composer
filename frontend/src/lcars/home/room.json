@@ -8,7 +8,7 @@
     "day-plan": { "rows": { "least": 4, "want": 7, "most": 20 }, "width": { "least": 48, "want": 57 } },
     "weather-now": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 50, "want": 80 }, "width": { "least": 47, "want": 47 } },
     "motion-speed": { "rows": { "least": 4, "want": 6, "most": 9 }, "width": { "least": 50, "want": 57 } },
-    "here-map": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 20, "want": 40 }, "width": { "least": 76, "want": 76 } },
+    "here-map": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 20, "want": 40 }, "width": { "least": 58, "want": 76 } },
     "network-links": { "rows": { "least": 3, "want": 7, "most": 12 }, "width": { "least": 26, "want": 54 } },
     "power-stores": { "rows": { "least": 6, "want": 8, "most": 12 }, "width": { "least": 76, "want": 86 } },
     "power-distribution": { "rows": { "least": 16, "want": 16, "most": 16 }, "width": { "least": 38, "want": 60 } },

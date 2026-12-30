@@ -23,9 +23,9 @@ Data: `here-map.schema.json`.
 
 ## Room
 
-37 units high at least, and 76 units beside the arm: a long name of an area with the clock beside it stands
-on one line there, and on two where the bar is shorter. A usual name fits in 55, and `Map`, which it says
-under way, as well.
+37 units high at least, and 58 units beside the arm: under that the map's credit no longer fits its bar in
+every theme. A
+long name of an area with the clock beside it stands on one line from 76 units, and on two under that.
 
 Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).
 
