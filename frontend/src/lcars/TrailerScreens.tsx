@@ -102,6 +102,10 @@ function FitTitle({ children }: { children: string }) {
     void document.fonts.ready.then(fit);
     const seen = new ResizeObserver(fit);
     seen.observe(bar);
+    // And the title's block: another theme, set while the screen stands,
+    // changes the title's size and not the bar's
+    const block = el.closest(".lc-rail-title");
+    if (block) seen.observe(block);
     return () => seen.disconnect();
   }, [children]);
   return (
