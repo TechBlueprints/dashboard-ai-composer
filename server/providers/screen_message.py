@@ -23,6 +23,11 @@ and is on the displays from its first word, with no wait: they hear of each
 change over a connection they hold open (wait(), /api/message/events). Only
 whole words go out, so no word is seen half written.
 
+One that was announced is there before its first word too, with no text yet:
+
+    "waiting"   it is being written; the page says so, and from whom
+    "broken"    with no text: it never came; the page says that for FAILED_SECONDS
+
 Kept in memory only: a restart of the server takes a message away.
 """
 
@@ -44,10 +49,26 @@ FIRST_WORD_SECONDS = 120  # a model may think first; nothing is on the displays 
 READ_PER_SECOND = 16  # characters: what the page moves the lines up by (RunningText.tsx)
 READ_GRACE_SECONDS = 10  # and a last look
 STALL_SECONDS = 20  # no new word for this long: the writer is gone
+FAILED_SECONDS = 10  # how long the displays say that an announced message never came
+
+KEEP_GONE = 20  # of so many growing messages it is known how they went
+
+#: Why a growing message is no longer there to be added to
+GONE = {
+    "taken-away": "it was taken away",
+    "replaced": "another message took its place",
+    "full": f"it is full: {STREAM_MAX_CHARS} characters at most. What fitted is showing",
+    "quiet": "nothing was added for too long",
+    "ended": "it had ended",
+}
 
 
 class MessageGone(Exception):
-    """The growing message is no longer there to be added to; the text says why."""
+    """The growing message is no longer there to be added to; `why` is one of GONE."""
+
+    def __init__(self, why):
+        super().__init__(GONE.get(why, "there is no such message"))
+        self.why = why
 
 
 def _tidy_lines(text):
@@ -117,6 +138,7 @@ class MessageBoard:
         self._count = 0
         self._stream = None  # the message being written, if any
         self._stream_timer = None  # gives its writer up
+        self._gone = {}  # why the last few of them are no longer being written, by id
         write(None)
 
     def show(self, text, seconds=DEFAULT_SECONDS, sender=None, person=False):
@@ -129,31 +151,41 @@ class MessageBoard:
             starts = int((time.time() + LEAD_SECONDS) * 1000)
             message = {"id": self._new_id(starts), "text": text,
                        "starts": starts, "until": starts + seconds * 1000}
-            if sender:
-                message["sender"] = sender
-                message["person"] = person is True
-            self._drop_stream()
+            message.update(_head(sender, person))
+            self._drop_stream("replaced")
             self._put(message, LEAD_SECONDS + seconds)
         return message
 
     def clear(self):
         with self._lock:
-            self._drop_stream()
+            self._drop_stream("taken-away")
             self._put(None)
 
     # ---------------------------------------------------- a message that grows
 
-    def start(self, seconds=DEFAULT_SECONDS):
+    def start(self, seconds=DEFAULT_SECONDS, sender=None, person=False, announce=False):
         """Begin a message whose words are still to come; returns its id. The
-        displays stay as they are until its first word. `seconds` counts from its
-        last, and is made longer where reading it all takes longer."""
+        displays stay as they are until its first word, unless it is to be
+        announced: then they say at once that it is coming. `seconds` counts from
+        its last word, and is made longer where reading it all takes longer.
+        `sender` and `person` as for show()."""
         _check_seconds(seconds)
+        head = _head(clean_sender(sender), person)
         with self._lock:
-            self._drop_stream()
-            self._stream = {"id": self._new_id(int(time.time() * 1000)), "raw": "",
-                            "shown": "", "seconds": seconds, "starts": None}
+            self._drop_stream("replaced")
+            now = int(time.time() * 1000)
+            self._stream = {"id": self._new_id(now), "raw": "", "shown": "", "seconds": seconds,
+                            "starts": None, "head": head, "announced": announce}
+            if announce:
+                self._put({"id": self._stream["id"], "text": "", "starts": now,
+                           "until": now + (FIRST_WORD_SECONDS + 5) * 1000, "streamed": "waiting", **head})
             self._wait_for_writer(FIRST_WORD_SECONDS)
             return self._stream["id"]
+
+    def check(self, message_id):
+        """MessageGone when this one is no longer being written."""
+        with self._lock:
+            self._writing(message_id)
 
     def more(self, message_id, text):
         """Add a piece, cut anywhere, spaces and line breaks included."""
@@ -164,8 +196,8 @@ class MessageBoard:
             stream["raw"] += text
             shown, fits = whole_words(stream["raw"])
             if not fits:
-                self._finish(shown, broken=True)
-                raise MessageGone(f"it is full: {STREAM_MAX_CHARS} characters at most. What fitted is showing")
+                self._finish(shown, broken=True, why="full")
+                raise MessageGone("full")
             if shown == stream["shown"]:
                 return
             now = int(time.time() * 1000)
@@ -174,7 +206,7 @@ class MessageBoard:
             # A page that hears no more, for instance because this server is
             # gone, gives it up a little after the server would have
             self._put({"id": stream["id"], "text": shown, "starts": stream["starts"],
-                       "until": now + (STALL_SECONDS + 5) * 1000, "streamed": "growing"})
+                       "until": now + (STALL_SECONDS + 5) * 1000, "streamed": "growing", **stream["head"]})
             self._wait_for_writer(STALL_SECONDS)
 
     def end(self, message_id, broken=False):
@@ -209,26 +241,34 @@ class MessageBoard:
 
     def _writing(self, message_id):
         if not self._stream or self._stream["id"] != message_id:
-            raise MessageGone("it was taken away, replaced, or had ended")
+            raise MessageGone(self._gone.get(message_id))
         return self._stream
 
-    def _finish(self, shown, broken):
+    def _finish(self, shown, broken, why="ended"):
         stream = self._stream
-        self._drop_stream()
-        if not shown:
-            return None
+        self._drop_stream(why)
         now = int(time.time() * 1000)
+        if not shown:
+            if stream["announced"]:
+                self._put({"id": stream["id"], "text": "", "starts": now, "ended": now,
+                           "until": now + FAILED_SECONDS * 1000, "streamed": "broken", **stream["head"]},
+                          FAILED_SECONDS)
+            return None
         starts = stream["starts"] or now
         read = starts / 1000 + len(shown) / READ_PER_SECOND + READ_GRACE_SECONDS
         lasts = max(stream["seconds"], round(read - now / 1000))
         message = {"id": stream["id"], "text": shown, "starts": starts, "ended": now,
-                   "until": now + lasts * 1000, "streamed": "broken" if broken else "done"}
+                   "until": now + lasts * 1000, "streamed": "broken" if broken else "done", **stream["head"]}
         self._put(message, lasts)
         return message
 
-    def _drop_stream(self):
+    def _drop_stream(self, why):
         if self._stream_timer:
             self._stream_timer.cancel()
+        if self._stream:
+            self._gone[self._stream["id"]] = why
+            while len(self._gone) > KEEP_GONE:
+                del self._gone[next(iter(self._gone))]
         self._stream = self._stream_timer = None
 
     def _wait_for_writer(self, seconds):
@@ -248,7 +288,12 @@ class MessageBoard:
             stream = self._stream
             # not when a word came just as this ran out
             if stream and stream["id"] == message_id and stream["shown"] == shown:
-                self._finish(shown, broken=True)
+                self._finish(shown, broken=True, why="quiet")
+
+
+def _head(sender, person):
+    """What a message says of whose words it is: nothing where that is not known."""
+    return {"sender": sender, "person": person is True} if sender else {}
 
 
 def _later(seconds, what, *args):

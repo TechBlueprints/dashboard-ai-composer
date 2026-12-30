@@ -43,6 +43,7 @@ from providers.layout.catalog import load as load_catalog, load_looks
 from providers.layout.custom import CustomLayoutStore
 from providers.layout.schema import NIGHT_MODES, validate_layout
 from providers.layout.static import StaticLayoutProvider
+from providers.message_writer import MAX_ABOUT, MAX_FACTS, OUTCOMES, WHOLE_SECONDS
 from providers.screen_message import DEFAULT_SECONDS, MAX_CHARS, MAX_LINES, MAX_SENDER, SECONDS
 
 SERVER_INFO = {"name": "dashboard", "version": "1.0.0"}
@@ -74,7 +75,8 @@ def instructions_for(looks):
         + about_looks +
         "list_panes says which panes have data on this dashboard. Try a layout with check_layout, "
         "then set_layout. Every change shows at once and can be taken back with undo_layout. "
-        "show_message covers every display with words for a while; it changes no layout."
+        "show_message covers every display with your words for a while; write_message has the "
+        "dashboard's own model word a text and write it there in sight. Neither changes a layout."
     )
 
 
@@ -106,13 +108,13 @@ class Dashboard:
 
     # --------------------------------------------------------- the dashboard
 
-    def _call(self, path, method="GET", headers=None, body=None):
+    def _call(self, path, method="GET", headers=None, body=None, timeout=30):
         """(status, body) of one of the dashboard server's own endpoints."""
         request = urllib.request.Request(
             f"{self._api}{path}", method=method, headers=headers or {},
             data=json.dumps(body or {}).encode() if method == "POST" else None)
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.status, json.load(response)
         except urllib.error.HTTPError as e:
             try:
@@ -175,7 +177,9 @@ class Dashboard:
         if "tv-input" in feeds:
             status["tv_input"] = self._call("/api/feed/tv-input")[1].get("data")
         if "message" in feeds:
-            status["message_on_screen"] = (self._call("/api/feed/message")[1].get("data") or {}).get("text")
+            message = self._call("/api/feed/message")[1].get("data") or {}
+            status["message_on_screen"] = message.get("text") or (
+                "(one is being written)" if message.get("streamed") == "waiting" else None)
         return status
 
     def list_panes(self, _by):
@@ -289,6 +293,29 @@ class Dashboard:
         log(f"{by}: message for {seconds} s: {shown['text']!r}")
         return {"showing": shown["text"], "seconds": seconds,
                 "note": "Every display starts typing it at the same moment, in about 5 seconds"}
+
+    def write_message(self, by, about, facts, seconds=DEFAULT_SECONDS):
+        status, said = self._call("/api/message/write", "POST", {
+            "X-Dashboard-Action": "message", "Content-Type": "application/json"},
+            {"about": about, "facts": facts, "seconds": seconds, "sender": by.capitalize()},
+            timeout=WHOLE_SECONDS + 10)
+        if status == 404:
+            raise ToolError("This dashboard's server is too old to write messages")
+        if status != 200:
+            raise ToolError(f"No message was begun, the displays are as they were: {said.get('error', status)}")
+        outcome = said["outcome"]
+        log(f"{by}: message about {about!r}: {outcome}")
+        if outcome == "whole":
+            return {"showing": said["text"], "seconds": said["seconds"],
+                    "first_word_after_seconds": said["first_word_after"],
+                    "note": "It is whole and on every display. If a fact in it is wrong, clear_message takes it away"}
+        if outcome in ("taken-away", "replaced"):
+            return {"showing": None, "note": f"Not finished: {OUTCOMES[outcome]}. Do not send it again unasked"}
+        if outcome in ("no-answer", "empty"):
+            raise ToolError(f"There is no message: {OUTCOMES[outcome]}. The displays say so for a few seconds. "
+                            "show_message can show words of your own")
+        raise ToolError(f"The message is not whole: {OUTCOMES[outcome]}. It reads: {said['text']!r}. "
+                        "clear_message takes it away, show_message puts words of your own in its place")
 
     def clear_message(self, by):
         self._message({})
@@ -508,7 +535,8 @@ _FIXED_TOOLS = [
     _tool("show_message", "Show a message",
           "Cover every display of this dashboard with a short message, typed out word by word in "
           "large capitals, and go back to the screens after it. Takes the place of a message "
-          "already there. Its Dismiss button on the touchscreen takes it away sooner.",
+          "already there. Its Dismiss button on the touchscreen takes it away sooner. For exact "
+          "words; to have a text worded for you from facts, use write_message.",
           {"text": {"type": "string", "description":
                     f"The words as given. A line break starts a new part: it comes below, after a short pause. At most {MAX_CHARS} "
                     f"characters on {MAX_LINES} lines."},
@@ -521,6 +549,32 @@ _FIXED_TOOLS = [
                       "The first name of the person whose words these are, when someone gave you the words to "
                       "show. Leave it out for words of your own, such as a joke you were asked for: the "
                       "screen says who a message is from, and then that is you"}}, ["text"]),
+    _tool("write_message", "Have a message written",
+          "Cover every display with a message that the dashboard's own language model words and "
+          "writes there while people watch, as in a chat. You give the subject and the facts, not "
+          "the wording. Prefer it over show_message when the text still has to be worded and is "
+          "more than a line or two: a summary, an explanation, the answer to a question, a story, "
+          "a good morning with the day's plan. Do not use it for exact words, whether yours or "
+          "somebody's you pass on, for anything that has to be right to the letter, or for what "
+          "must be seen at once, such as a call to dinner: that is show_message. The model thinks "
+          "first, often 5 to 20 seconds; until its first word the displays say that a message from you is "
+          f"being written. The call answers when it is over, after {WHOLE_SECONDS} seconds at most, "
+          "with the words as they were shown, or with what went wrong. One call for one message: a "
+          "second takes the first one's place, finished or not. Its Dismiss button and "
+          "clear_message take it away.",
+          {"about": {"type": "string", "description":
+                     "What the message is to say and to whom, in a sentence or two, with its tone and "
+                     "length where they matter: \"Good morning for the children, cheerful, three "
+                     "sentences: the weather and what is planned\". About 50 words come where you "
+                     f"name no length. At most {MAX_ABOUT} characters"},
+           "facts": {"type": "string", "description":
+                     "Everything the text may say, as short notes: names, times, numbers, places. The "
+                     "model knows nothing else: not the date, not this conversation, not what the "
+                     "dashboard shows. Leave out what people in the room should not read. Empty only for a "
+                     f"text that needs none, such as a joke. At most {MAX_FACTS} characters"},
+           "seconds": {"type": "integer", "default": DEFAULT_SECONDS, "description":
+                       f"How long it stays, {SECONDS[0]} to {SECONDS[1]}, counted from its last word. A long "
+                       "text stays longer by itself, until it can have been read"}}, ["about", "facts"]),
     _tool("clear_message", "Take the message away",
           "Take the message off the displays now."),
     _tool("switch_tv_input", "Switch the TV's input",

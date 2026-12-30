@@ -2,7 +2,8 @@
  * A message over the whole display ("message" feed, server/providers/screen_message.py),
  * in the frame of the display's look, in its colours (looks/index.ts; LCARS's
  * is lcars/MessageFrame). One
- * that an LLM is still writing comes in as it is written. One that was sent
+ * that an LLM is still writing comes in as it is written; until its first
+ * word the display says that it is being written. One that was sent
  * whole is typed out a word at a time, in letters as large as fit, and then
  * left standing until its time is up. The first display is the touchscreen:
  * its Dismiss button takes the message away on every display, and a touch
@@ -44,8 +45,22 @@ interface MessageData {
   person?: boolean;
   /** On one that was written in sight, when its last word came. */
   ended?: number;
-  /** Only on one that was written in sight: more is coming, it is whole, or it stopped before its end. */
-  streamed?: "growing" | "done" | "broken";
+  /** Only on one that is written in sight: it is coming but has no word yet,
+   *  more is coming, it is whole, or it stopped before its end (with no text: before its first word). */
+  streamed?: "waiting" | "growing" | "done" | "broken";
+}
+
+/** What a display says in place of a text that is not there yet, or never came. */
+const BEING_WRITTEN = "A message is being written";
+const NEVER_CAME = "No message came";
+
+/** The words to draw, and their state for the look's frame. They have an id of
+ *  their own while they stand in for the message, so that it begins afresh,
+ *  in its largest letters. */
+function wordsOf({ id, text, streamed }: MessageData): { id: string; text: string; state?: "growing" | "done" | "broken" } {
+  if (streamed === "waiting") return { id: `${id}-waiting`, text: BEING_WRITTEN, state: "growing" };
+  if (streamed === "broken" && !text) return { id: `${id}-none`, text: NEVER_CAME, state: "done" };
+  return { id, text, state: streamed };
 }
 
 const WORD_MS = 340;
@@ -127,12 +142,13 @@ export function ScreenMessage({ display = 1, look, theme }: { display?: number; 
   const asked = new URLSearchParams(window.location.search).get("theme");
   const themes = (look && LOOKS[look]?.themes) || [];
   const MessageFrame = (look && LOOKS[look]?.MessageFrame) || PlainFrame;
+  const { id, ...words } = wordsOf(message);
   return (
-    <div className="message-over" role="alert" aria-label={message.text}
+    <div className="message-over" role="alert" aria-label={words.text}
       onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
       <Suspense fallback={null}>
-        <MessageFrame id={message.id} data={{ text: message.text, state: message.streamed }} display={display}
-          sender={message.sender} person={message.person} time={message.streamed === "growing" ? undefined : {
+        <MessageFrame id={id} data={words} display={display}
+          sender={message.sender} person={message.person} time={words.state === "growing" ? undefined : {
             total: Math.round((message.until - (message.ended ?? message.starts)) / 1000),
             left: Math.ceil((message.until - now) / 1000),
           }}

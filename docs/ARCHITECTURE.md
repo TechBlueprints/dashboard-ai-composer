@@ -93,6 +93,7 @@ llms = openwebui(model: my-model, web_search: true), gemini(model: gemini-2.5-fl
 | `[family-filter]` | Takes out places that do not suit children |
 | `[photo-caption]` | Captions a family's own photos (off unless `[poi] caption_photos` is on) |
 | `[layout]` | Makes a layout, checked by rule before it is shown |
+| `[message]` | Words a message for the displays, shown while it is written ([DASHBOARD_MCP.md](DASHBOARD_MCP.md#a-message-the-dashboards-model-writes)) |
 
 A purpose without an `llms` line uses `[llm] providers`. A model whose key is not in `secrets.conf` is not
 asked. The dashboard works without any model: the list of places is shorter and plainer, and the layouts are

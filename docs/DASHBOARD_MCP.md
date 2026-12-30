@@ -21,6 +21,7 @@ again, a message typed out on every display, the TV's input.
 | `reset_layout` | Back to the hand-written layout; can be undone too |
 | `refresh_feed` | Fetches one feed again |
 | `show_message`, `clear_message` | Covers every display with a short message for a while (below) |
+| `write_message` | The same with a text that the dashboard's own model words, shown while it is written (below) |
 | `switch_tv_input` | Puts the TV on this dashboard, or back on what it was on |
 
 TV casting is not among them: it has not been tried on a real TV.
@@ -62,11 +63,53 @@ The MCP server hands it to the dashboard server (`POST /api/message`, `providers
 which puts it out as the feed `message`; `frontend/src/ScreenMessage.tsx` draws it. It needs the page,
 the dashboard server and the MCP server all from the same version.
 
+### A message the dashboard's model writes
+
+An MCP call is one whole request, so an assistant's own words cannot come onto the displays while it
+writes them. With `write_message` they are the dashboard's own model's instead. The assistant says what the
+text is about (`about`, 500 characters) and gives the facts (`facts`, 2500); the dashboard server asks
+its model, and the words show as they come, as in a chat. `seconds` is as for `show_message`, counted from
+the last word.
+
+Use it for a text that still has to be worded: a summary, an explanation, a good morning with the day's
+plan. For exact words, for somebody else's, or for a call to dinner, use `show_message`. The model
+knows only the facts it is given, and is told to add none.
+
+| When | What the displays show |
+|---|---|
+| At once | `MESSAGE FROM` and the name on the assistant's key; in the frame `A message is being written` and a block that swells and fades |
+| At the first word | The text in place of that, by whole words. No thinking, and no marks of markdown |
+| At the last | The whole text for its `seconds`, or longer if reading it takes longer, with the countdown |
+
+**Timing**, two requests on 2026-12-29 to a model that thinks first: the first word after 3.8 and 4.4
+seconds, 49 and 71 words whole after 4.2 and 4.9, in pieces of 5 to 15 words. Earlier trials took 6 to 18
+seconds to the first word. A model whose provider cannot stream (all but `openwebui`) gives its
+words in one piece.
+
+**When it goes wrong.** The call answers when the message is over, after 55 seconds at most, and says how
+it went:
+
+| What happened | On the displays | What the caller gets |
+|---|---|---|
+| No answer: refused, not reached, or no word in 40 seconds | `No message came` for 10 seconds, then the screens | An error: the model did not answer |
+| An answer with nothing in it | The same | An error: it answered with nothing |
+| It stopped half way, went quiet for 20 seconds, or was not done in time | What came, and `Message incomplete` | An error, with the words that show |
+| More than 2000 characters | What fitted, and `Message incomplete` | An error: it wrote too much |
+| Dismissed, or `clear_message` | The screens, at once | No error: it was taken away. The model is stopped |
+| Another message came, from either tool | The new one | No error: it was replaced. The model is stopped |
+| No model is set up, or its server failed in the last minute | Nothing changes | An error: no message was begun |
+
+So **a second call while one is being written takes its place**, as a new message always does, and no
+word of the first comes back.
+
+The model is the one of `[message] llms` in `dashboard.conf`, else of `[llm] providers`
+([ARCHITECTURE.md](ARCHITECTURE.md#models)). Its thinking has to come apart from its answer, in a field of
+its own or between `<think>` tags. What it is told is `SYSTEM` in `server/providers/message_writer.py`.
+
 ### A message shown while it is written
 
-A model's words can also come onto the displays as it writes them, as in a chat. Built 2026-12-27; no
-tool uses it yet, because an MCP call is one whole request and cannot bring its text in pieces. Whoever
-has the stream posts it to the dashboard server (header `X-Dashboard-Action: message`):
+What `write_message` does inside the dashboard server is open to any program that has a stream of words
+(built 2026-12-27). It posts them to the dashboard server (header `X-Dashboard-Action: message`):
 
 | `POST /api/message/stream` | What it does |
 |---|---|
@@ -127,6 +170,7 @@ hand-written layouts back; so does `reset_layout` before that.
 
 ## Tests
 
-`server/.venv/bin/python -m pytest server/tests/test_dashboard_mcp.py`. On 2026-12-26 it was also run
+`server/.venv/bin/python -m pytest server/tests/test_dashboard_mcp.py server/tests/test_message_writer.py`;
+the second has a pretend model that streams, and goes wrong in each of the ways above. On 2026-12-26 it was also run
 end to end on the Mac: the real dashboard server, this one, and the official MCP client (`mcp`
 2.0.0) in both of its connection modes.

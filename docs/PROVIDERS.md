@@ -302,6 +302,7 @@ are dropped when a POI location is supplied).
   - **Secrets**: `openwebui.endpoint`, `openwebui.token`
   - **Config**: model is typically selected per-use via `openwebui(model: mistral:latest)` in `llms = ...`
   - **Spec options**: `web_search: true` (OpenWebUI server-side search); `reasoning: low|medium|high|xhigh` (thinking budget sent as `reasoning_effort`; unset = field not sent, and the backend decides; other values are dropped); `max_tokens: <n>` (output cap, trace + answer; default 12000); `timeout: <s>` (per-call timeout floor for the purpose — set it with a large `max_tokens`, generation runs ~35 tokens/s)
+  - It can also give its answer in pieces while the model writes (`stream()`). The others give it whole
 - **`openai`**: OpenAI API (secrets: `openai.key`)
 - **`gemini`**: Google Gemini API (secrets: `gemini.key`)
 - **`claude-cli`**: Claude Code CLI (`claude -p`; secrets: `claude.oauth_token`)

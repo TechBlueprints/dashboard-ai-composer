@@ -59,12 +59,14 @@ are made one after another, and one that is already waiting is not made twice.
 
 ## A message on every display
 
-All three want `X-Dashboard-Action: message`, and a JSON body of 4,096 bytes at most.
+All of these want `X-Dashboard-Action: message`, and a JSON body of 4,096 bytes at most (32,768 for
+`/api/message/write`).
 [DASHBOARD_MCP.md](DASHBOARD_MCP.md) has more on what a message looks like.
 
 | Request | What it does |
 |---|---|
 | `POST /api/message` `{"text": "Dinner!", "seconds": 60, "sender": "Robin", "person": true}` | Shows it. Only `text` is needed; without it, the message is taken away. `person` is false for a model's words |
+| `POST /api/message/write` `{"about": "The day, in two sentences", "facts": "Rain at 3 PM", "seconds": 60, "sender": "Assistant"}` | Has the dashboard's model write one in sight. Only `about` is needed. The answer comes when it is over, within a minute: `outcome` (`whole`, `no-answer`, `empty`, `broken`, `too-long`, `taken-away`, `replaced`), `text`, `seconds`. 503: there is no model to ask |
 | `POST /api/message/stream` `{"seconds": 60}` | Begins a message that is still being written, and answers with its `id` |
 | `POST /api/message/stream` `{"id": "...", "more": "next words"}` | Adds to it |
 | `POST /api/message/stream` `{"id": "...", "end": true}` | Ends it |

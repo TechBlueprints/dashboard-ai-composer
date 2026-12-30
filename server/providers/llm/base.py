@@ -5,7 +5,8 @@ Base classes and utilities for LLM providers.
 import json
 import os
 import re
-from typing import Optional, Dict, List, Tuple
+from contextlib import closing
+from typing import Optional, Dict, Iterator, List, Tuple
 
 from ..interfaces import LLMProvider
 
@@ -15,6 +16,51 @@ from ..interfaces import LLMProvider
 # models always think: there is no "off", and leaving the field out gives the
 # backend's own default.
 REASONING_LEVELS = ("low", "medium", "high", "xhigh")
+
+
+class LLMStreamError(Exception):
+    """A model's answer that did not come, or not to its end; the text says why."""
+
+
+class LLMEmptyAnswer(LLMStreamError):
+    """The model finished and had said nothing."""
+
+
+class AnswerOnly:
+    """Takes the thinking (<think> ... </think>) out of an answer that comes in
+    pieces cut anywhere, a tag's middle included."""
+
+    _TAG = re.compile(r"<(/?)think(?:ing)?>", re.IGNORECASE)
+
+    def __init__(self):
+        self._held = ""  # what may be the beginning of a tag
+        self._thinking = False
+
+    def add(self, piece: str) -> str:
+        """What of the answer is certain with this piece."""
+        self._held += piece
+        out = ""
+        while tag := self._TAG.search(self._held):
+            closes = bool(tag.group(1))
+            if closes and not self._thinking:
+                # What came before it was no answer, and may have been shown
+                raise LLMStreamError("its thinking came unmarked, as its answer")
+            if not self._thinking:
+                out += self._held[:tag.start()]
+            self._held = self._held[tag.end():]
+            self._thinking = not closes
+        at = self._held.rfind("<")
+        begun = self._held[at:].lower() if at >= 0 else ""
+        keep = len(begun) if begun and ("<thinking>".startswith(begun) or "</thinking>".startswith(begun)) else 0
+        cut = len(self._held) - keep
+        if not self._thinking:
+            out += self._held[:cut]
+        self._held = self._held[cut:]
+        return out
+
+    def rest(self) -> str:
+        """What was held back and turned out to be no tag."""
+        return "" if self._thinking else self._held
 
 
 def normalize_reasoning(value, where: str = "llm"):
@@ -392,6 +438,47 @@ class LLMProviderChain(LLMProvider):
                 continue
         return None
     
+    @property
+    def has_model(self) -> bool:
+        """Whether any model is set up for this purpose."""
+        return bool(self._providers)
+
+    def stream(self, prompt: str, model: Optional[str] = None,
+               timeout: int = 600, system: Optional[str] = None,
+               web_search: Optional[bool] = None,
+               reasoning: Optional[str] = None) -> Iterator[str]:
+        """The answer in pieces, as the model writes it. An empty piece means that
+        it is there and still thinking. Close the generator to stop the model.
+
+        The next provider is asked only while nothing of an answer has come. One
+        with no ``stream`` of its own gives its whole answer as one piece.
+        Raises LLMStreamError where no answer comes, or it stops before its end.
+        """
+        failed = LLMStreamError("no model is set up")
+        for provider, provider_model, options in self._providers:
+            kwargs = self._call_kwargs(options, model, provider_model,
+                                       timeout, system, web_search, reasoning)
+            began = False
+            try:
+                if not hasattr(provider, "stream"):
+                    text = provider.complete(prompt, **kwargs)
+                    if not text:
+                        raise LLMStreamError("it did not answer")
+                    began = True
+                    yield text
+                    return
+                with closing(provider.stream(prompt, **kwargs)) as pieces:
+                    for piece in pieces:
+                        began = began or bool(piece)
+                        yield piece
+                return
+            except Exception as e:
+                print(f"[llm-chain] {provider.name} stream failed: {e}", flush=True)
+                failed = e if isinstance(e, LLMStreamError) else LLMStreamError(f"{type(e).__name__}: {e}")
+                if began:
+                    break
+        raise failed
+
     # Default for ungrounded structured calls (family filter, description
     # expander). 60s lost ~3% of calls overnight 2026-10-17 to the backend's
     # slow tail (68 of 606 requests over 55s). Raised 120 -> 600 on

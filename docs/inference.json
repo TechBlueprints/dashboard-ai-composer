@@ -122,6 +122,10 @@
    "level": "procedural",
    "why": "It holds the message it is given and counts down its time. Whose words they are is the caller's affair."
   },
+  "message/writer": {
+   "level": "required",
+   "why": "The words of the message are a model's: it is given only the subject and the facts."
+  },
   "motion/motion-manager": {
    "level": "procedural",
    "why": "Moving or stopped follows from positions over time and limits set once."

@@ -14,6 +14,8 @@ envelopes; this server just serves them.
     /api/message          POST {"text", "seconds", "sender", "person"}: a message over every display; no text: take it away
     /api/message/stream   POST {"seconds"} -> {"id"}: a message still being written; then
                           {"id", "more": text} for each piece, {"id", "end": true} after the last
+    /api/message/write    POST {"about", "facts", "seconds", "sender"}: the dashboard's own model
+                          writes one; the answer comes when it is over
     /api/message/events   the message feed as it changes, one server-sent event each
 
 Legacy endpoints (/api/weather, /api/activities, ...) are kept during the
@@ -46,7 +48,9 @@ from providers.motion import MotionManager
 from providers.registry import init_registry
 from providers.hardware.cast import cast_mirror_from_config
 from providers.hardware.cec import tv_input_from_config
+from providers.llm.base import LLMProviderChain
 from providers.location.manual import manual_location_expired, parse_until
+from providers.message_writer import MessageWriter, WriterUnavailable
 from providers.screen_message import DEFAULT_SECONDS, FEED as MESSAGE_FEED, MessageBoard, MessageGone
 from spool import SpoolStore, SpoolScheduler, FeedContext, build_feeds
 from spool.feeds import DEPLOYMENT_FEEDS, fetch_photos_for_activities, layout_form_factors, respool_layout
@@ -110,6 +114,7 @@ motion_manager: MotionManager = None
 peplink_provider = None
 tv_input = None
 message_board = None
+message_writer = None
 MESSAGE_EVENTS_IDLE_SECONDS = 15  # nginx gives a silent connection up after 30
 cast_mirror = None
 store: SpoolStore = None
@@ -478,6 +483,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_message()
         elif path == "/api/message/stream":
             self._handle_message_stream()
+        elif path == "/api/message/write":
+            self._handle_message_write()
         else:
             self.send_json({"error": "Not found"}, 404)
 
@@ -595,14 +602,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_json(result, 200 if result["ok"] else
                        404 if result["error"] == "unknown TV" else 409)
 
-    def _message_body(self):
+    def _message_body(self, most=4096):
         """A message request's JSON object, or None when it has been refused.
         Only for the dashboard's own page and its MCP server, as for the TV's input."""
         if self.headers.get("X-Dashboard-Action") != "message":
             self.send_json({"error": "forbidden"}, 403)
             return None
         length = self.headers.get("Content-Length") or "0"
-        if not length.isdigit() or int(length) > 4096:
+        if not length.isdigit() or int(length) > most:
             self.send_json({"error": "too large"}, 413)
             return None
         try:
@@ -651,6 +658,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 410)
             return
         self.send_json({"ok": True})
+
+    def _handle_message_write(self):
+        """Have the dashboard's model write a message on the displays (POST only).
+        The answer comes when it is over, up to a minute later, and says how it went."""
+        body = self._message_body(most=32 * 1024)
+        if body is None:
+            return
+        try:
+            result = message_writer.write(body.get("about"), body.get("facts", ""),
+                                          body.get("seconds", DEFAULT_SECONDS), body.get("sender"))
+        except ValueError as e:
+            self.send_json({"error": str(e)}, 400)
+            return
+        except WriterUnavailable as e:
+            self.send_json({"error": str(e)}, 503)
+            return
+        self.send_json({"ok": result["outcome"] == "whole", **result})
 
     def _handle_message_events(self):
         """The message feed's envelope, now and at each change, for as long as the page listens."""
@@ -1004,7 +1028,7 @@ def listen():
 
 
 def main():
-    global store, scheduler, feed_ctx, peplink_provider, tv_input, cast_mirror, message_board, DEPLOY_VERSION
+    global store, scheduler, feed_ctx, peplink_provider, tv_input, cast_mirror, message_board, message_writer, DEPLOY_VERSION
 
     log("Starting Dashboard Server (spool architecture)")
     DEPLOY_VERSION = compute_deploy_version()
@@ -1048,6 +1072,7 @@ def main():
     # A growing message changes several times a second: only its end is logged
     message_board = MessageBoard(lambda data: store.write(
         MESSAGE_FEED, data, persist=False, quiet=bool(data) and data.get("streamed") == "growing"))
+    message_writer = MessageWriter(message_board, LLMProviderChain(config, secrets, purpose="message"), log)
 
     # The TV on the second display, switched over HDMI-CEC
     tv_input = tv_input_from_config(config, log)

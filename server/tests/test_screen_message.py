@@ -104,15 +104,34 @@ class TestGrowing:
         assert board.end(board.start()) is None  # no words at all: nothing changes
         assert board.out[-1]["text"] == "New"
 
+    def test_one_that_is_announced_is_there_before_its_first_word(self, board):
+        message_id = board.start(20, sender="Assistant", announce=True)
+        waiting = board.out[-1]
+        assert waiting["streamed"] == "waiting" and waiting["text"] == "" and waiting["sender"] == "Assistant"
+        assert waiting["until"] > time.time() * 1000 + screen_message.FIRST_WORD_SECONDS * 1000
+        board.more(message_id, "Now ")
+        assert board.out[-1]["text"] == "Now" and board.out[-1]["id"] == waiting["id"]
+        assert board.end(message_id)["person"] is False
+
+    def test_one_that_was_announced_and_never_came_says_so_and_goes(self, board, monkeypatch):
+        monkeypatch.setattr(screen_message, "FIRST_WORD_SECONDS", 0.1)
+        monkeypatch.setattr(screen_message, "FAILED_SECONDS", 0.2)
+        board.start(announce=True)
+        time.sleep(0.2)
+        assert board.out[-1]["streamed"] == "broken" and board.out[-1]["text"] == ""
+        time.sleep(0.3)
+        assert board.out[-1] is None
+
     def test_taken_away_or_replaced_its_writer_hears_of_it(self, board):
-        for stop in (board.clear, lambda: board.show("Other"), board.start):
+        for stop, why in ((board.clear, "taken-away"), (lambda: board.show("Other"), "replaced"), (board.start, "replaced")):
             message_id = board.start()
             board.more(message_id, "One two ")
             stop()
             now = board.out[-1]
-            for add in (lambda: board.more(message_id, "three "), lambda: board.end(message_id)):
-                with pytest.raises(MessageGone):
+            for add in (lambda: board.more(message_id, "three "), lambda: board.end(message_id), lambda: board.check(message_id)):
+                with pytest.raises(MessageGone) as gone:
                     add()
+                assert gone.value.why == why
             assert board.out[-1] == now
 
     def test_a_writer_that_goes_quiet_is_given_up(self, board, monkeypatch):

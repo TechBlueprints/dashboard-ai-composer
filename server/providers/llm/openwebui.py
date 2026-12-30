@@ -11,15 +11,16 @@ Uses any OpenAI-compatible API endpoint, such as:
 """
 
 import base64
+import http.client
 import json
 import socket
 import ssl
 import time
 import urllib.request
 import urllib.error
-from typing import Optional, Dict, List
+from typing import Optional, Dict, Iterator, List
 
-from .base import BaseLLMProvider, normalize_reasoning
+from .base import AnswerOnly, BaseLLMProvider, LLMEmptyAnswer, LLMStreamError, normalize_reasoning
 
 
 def _log(msg: str) -> None:
@@ -385,6 +386,118 @@ class OpenWebUIProvider(BaseLLMProvider):
             _log(f"complete({model}) FAILED in {elapsed:.1f}s — {type(e).__name__}: {e}")
 
         return None
+
+    def stream(self, prompt: str, model: Optional[str] = None,
+               timeout: int = 600, web_search: Optional[bool] = None,
+               system: Optional[str] = None,
+               reasoning_effort: Optional[str] = None,
+               max_tokens: Optional[int] = None) -> Iterator[str]:
+        """The answer in pieces, as the model writes it; arguments as for complete().
+
+        An empty piece says that the model is thinking: its trace is never
+        passed on, whether it comes in a field of its own or between <think>
+        tags. Closing the generator hangs up, which stops the model.
+
+        Raises LLMStreamError where complete() returns None, and also when the
+        answer stops before its end: an answer is whole only when the server
+        says so (a finish_reason, or its last line, [DONE]).
+        """
+        if not self.endpoint or not self.token:
+            raise LLMStreamError("endpoint or token unset")
+        if self._breaker_open("stream"):
+            raise LLMStreamError("its server did not answer a moment ago")
+
+        model = model or self._default_model
+        effort = self._effort(reasoning_effort)
+        data = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system or "You are a helpful assistant. Return only plain text, no formatting."},
+                {"role": "user", "content": prompt}
+            ],
+            "temperature": 0.7,
+            "max_tokens": max_tokens or self.DEFAULT_MAX_TOKENS,
+            "stream": True,  # and no chat_id: see complete()
+        }
+        if web_search if web_search is not None else self.web_search:
+            data["features"] = {"web_search": True}
+        if effort:
+            data["reasoning_effort"] = effort
+        req = urllib.request.Request(
+            self.endpoint, data=json.dumps(data).encode(), method="POST",
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+
+        answer, length, finish, done = AnswerOnly(), 0, None, False
+        t0 = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as resp:
+                for chunk in self._chunks(resp):
+                    if chunk is None:
+                        done = True
+                        break
+                    if chunk.get("error") or chunk.get("detail"):
+                        raise LLMStreamError(f"it says {str(chunk.get('error') or chunk['detail'])[:200]}")
+                    choice = (chunk.get("choices") or [None])[0]
+                    if not choice:
+                        continue  # what it searched, or its count of tokens
+                    said = (choice.get("delta") or choice.get("message") or {}).get("content")
+                    finish = choice.get("finish_reason") or finish
+                    piece = answer.add(said) if isinstance(said, str) else ""
+                    length += len(piece)
+                    yield piece
+        except urllib.error.HTTPError as e:
+            try:
+                detail = e.read().decode(errors="replace")[:300]
+            except Exception:
+                detail = "<unreadable>"
+            _log(f"stream({model}) FAILED in {time.time() - t0:.1f}s: {e}; body: {detail}")
+            if self._backend_down(detail):
+                self._trip_breaker(f"stream({model})", time.time() - t0, e)
+            raise LLMStreamError(f"its server answered {e.code}")
+        except (OSError, http.client.HTTPException) as e:
+            # Before the answer began, a server that cannot be reached; after it, a lost line
+            if isinstance(e, urllib.error.URLError):
+                self._trip_breaker(f"stream({model})", time.time() - t0, e)
+            raise LLMStreamError("it went quiet" if self._is_read_timeout(e) else f"the line was lost ({type(e).__name__})")
+
+        if rest := answer.rest():
+            length += len(rest)
+            yield rest
+        if finish == "length":
+            raise (LLMStreamError if length else LLMEmptyAnswer)("it came to its limit of tokens")
+        if not finish and not done:
+            raise LLMStreamError("the line ended in the middle")
+        if not length:
+            raise LLMEmptyAnswer("it finished and said nothing")
+        _log(f"stream({model}, reasoning={effort or 'server default'}, prompt={len(prompt)}c): "
+             f"OK in {time.time() - t0:.1f}s ({length}c response)")
+
+    @staticmethod
+    def _chunks(resp) -> Iterator[Optional[Dict]]:
+        """The objects of a streamed answer; None for its last line. A server
+        that does not stream answers with one object, the whole of it."""
+        if "event-stream" not in (resp.headers.get("Content-Type") or ""):
+            try:
+                whole = json.loads(resp.read())
+            except ValueError:
+                raise LLMStreamError("its server's answer is no JSON")
+            yield whole if isinstance(whole, dict) else {}
+            yield None
+            return
+        for line in resp:
+            field, _, value = line.decode(errors="replace").strip().partition(":")
+            if field != "data":
+                continue  # a comment that keeps the line open, or an event's name
+            value = value.strip()
+            if value == "[DONE]":
+                yield None
+                return
+            try:
+                chunk = json.loads(value)
+            except ValueError:
+                continue
+            if isinstance(chunk, dict):
+                yield chunk
 
     def complete_json(self, prompt: str, model: Optional[str] = None,
                       timeout: int = 600, web_search: Optional[bool] = None,
