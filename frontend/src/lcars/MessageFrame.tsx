@@ -97,10 +97,13 @@ export function MessageFrame({
 }) {
   const about = person ? "talk" : "generate";
   const far = useDisplayScale();
+  // An upright display is drawn as much smaller as it is narrower than high,
+  // as its other screens are (TrailerScreens.tsx): the bars have to fit
+  const upright = Math.min(1, window.innerWidth / window.innerHeight);
   const rows = frameRows([ROWS]);
   const words = rows.span(0, ROWS - 1 - (onDismiss ? KEY_ROWS : 0));
   return (
-    <LcarsScreen theme={theme} cols="whole" scale={display > 1 ? far : 1}>
+    <LcarsScreen theme={theme} cols="whole" scale={Math.min(display > 1 ? far : 1, upright)}>
       <Frame
         arm="left"
         shade="a"

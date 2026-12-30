@@ -72,8 +72,22 @@ function useShape(): { portrait: boolean; ratio: number } {
   return shape;
 }
 
-/** A title that comes from data, such as a camp's name: drawn smaller where
- *  its bar has too little room for all of it, never cut. */
+/** Whether a bar has too little room: it runs over its end, or the words of
+ *  one of its blocks stand out of the block, to either side. */
+function overfull(bar: HTMLElement): boolean {
+  if (bar.scrollWidth > bar.clientWidth) return true;
+  return [...bar.querySelectorAll<HTMLElement>(".lc-seg .lc-cap")].some((cap) => {
+    const block = cap.closest(".lc-seg")!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(cap);
+    const words = range.getBoundingClientRect();
+    return words.width > 0 && (words.left < block.left || words.right > block.right);
+  });
+}
+
+/** A screen's title, which may come from data (a camp's name): drawn smaller where
+ *  its bar has too little room for all of it and for the words beside it,
+ *  never cut. */
 function FitTitle({ children }: { children: string }) {
   const words = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -82,7 +96,7 @@ function FitTitle({ children }: { children: string }) {
     if (!el || !bar) return;
     const fit = () => {
       el.style.fontSize = "";
-      for (let share = 0.96; bar.scrollWidth > bar.clientWidth && share > 0.4; share -= 0.04) el.style.fontSize = `${share}em`;
+      for (let share = 0.96; overfull(bar) && share > 0.4; share -= 0.04) el.style.fontSize = `${share}em`;
     };
     fit();
     void document.fonts.ready.then(fit);
@@ -136,7 +150,7 @@ export function TrailerScreen({ name, theme, state, turns, onShow }: TrailerScre
 
   let screen: ReactNode;
   if (asked === "driving") {
-    const title = lead(<RailTitle>{UNDER_WAY}</RailTitle>);
+    const title = lead(<FitTitle>{UNDER_WAY}</FitTitle>);
     if (portrait) {
       const heights = heightsOf([{ n: 5, k: 1 }, { n: 6, k: 0 }, STORES_FLAT, WEATHER], scale);
       screen = (
