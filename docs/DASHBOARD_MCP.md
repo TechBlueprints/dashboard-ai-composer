@@ -1,7 +1,8 @@
 # Dashboard MCP server
 
 Lets an assistant see and change a dashboard: which panes a screen shows, its colours, a feed fetched
-again, a message typed out on every display, the TV's input. 
+again, a message typed out on every display, the TV's input; and, where that is turned on, a screen asked for in a
+sentence.
 
 | Part | Where |
 |---|---|
@@ -22,6 +23,7 @@ again, a message typed out on every display, the TV's input.
 | `refresh_feed` | Fetches one feed again |
 | `show_message`, `clear_message` | Covers every display with a short message for a while (below) |
 | `write_message` | The same with a text that the dashboard's own model words, shown while it is written (below) |
+| `ask_screen`, `end_screen` | A screen that shows what one sentence asks for, in place of the home screens for a while (below). Only where `[asked-screen] enabled` is set |
 | `switch_tv_input` | Puts the TV on this dashboard, or back on what it was on |
 
 TV casting is not among them: it has not been tried on a real TV.
@@ -129,6 +131,56 @@ What `write_message` does inside the dashboard server is open to any program tha
   needs nothing for it (seen on a box 2026-12-27): `curl -N http://localhost/api/message/events` answers
   at once, then `: still here` every 15 seconds. nginx may not cut a silent connection sooner than that.
 
+### A screen from a sentence
+
+Off unless `dashboard.conf` has
+
+```ini
+[asked-screen]
+enabled = true
+```
+
+Without it the assistant is told of no such tool, the server answers no such request, and the page asks for
+nothing new. With it, `ask_screen` takes a `sentence` (300 characters), and may say for how many `minutes` (1 to
+720; left out, what the sentence says, else `[asked-screen] minutes`, else 60) and on which `display`.
+
+| Step | What happens | How long |
+|---|---|---|
+| 1 | If the sentence is the name of a saved screen, that screen comes. "Show me the weather, please" is the name of the one that is called "the weather" (`called` in its [description](../frontend/src/deployment/README.md#what-a-saved-screen-is-called)); no model is asked | At once |
+| 2 | Else the dashboard's model gets one small question: the sentence, what the saved screens and the feeds are, and no data. It answers with a saved screen, with up to four feeds to make a new one from, or that nothing here has it | Seconds |
+| 3 | For a new one the model gets those feeds' data and the LCARS kit's guide, and writes a description that points at the data. A program checks it and sends what it cannot use back, twice at most; the page draws it, out of sight, and reads the drawing | The longest part |
+| 4 | It stands. The model is shown its screen in words and may send it once more; that one is taken only if it draws with no more faults | Meanwhile |
+
+- **While it works** every display says `A screen is being made`, headed by the name on the assistant's key. When
+  none comes they say `No screen came`, or why nothing here has it, for a few seconds.
+- **It goes by itself** when its minutes are over, on each display by its own clock too, so also when the server is
+  gone. `CLOSE` on the touchscreen, in the arm of the first frame, ends it on every display, and so does
+  `end_screen`. A saved screen has no such key: turning to another screen at the display ends it. A new sentence
+  takes the old one's place, and a restart of `dashboard-server` ends it.
+- **Where:** a new screen stands on every display unless the call names one; a saved one on its own display.
+- **A crisis** by the rules (`critical` in the `alerts` feed) comes first on a new screen, in a frame the program puts
+  there. A saved screen gives way to the display's own screens while it lasts. A message covers either.
+- **Its figures follow the feeds** without a model: the description says where each one is, and the server keeps
+  that data fresh. Old data is said to be old in its frame's bar.
+
+**What the model is given** is what each feed's card allows ([FEED_CARDS.md](FEED_CARDS.md)): nothing marked private,
+and nothing the card does not name. The screen points into that same copy, so it cannot show more either.
+The model is the one of `[asked-screen] llms`, else of `[llm] providers`. The answers are held to a form
+(`response_format` with a JSON schema) where the provider is `openwebui`; `held: false` in its options leaves
+that out for a server that refuses it.
+
+**A new screen is made in the browser** of the first display (or of the one display it is for), because only there can
+the drawing be checked at its true size. With no page open there the call says so after 15 seconds; a saved screen
+needs none.
+
+**What was asked and answered is kept** on the box, one JSON file for each sentence, the newest 200, in
+`asked-screens` under `[paths] cache_dir` (`[asked-screen] records_dir` says another folder): the sentence, every
+question and answer whole, what went back and why, the descriptions, what the drawing's check found, how long each
+part took and how it ended. They hold the feeds' data as the model had it: keep them as you would the feeds.
+
+**Who may ask:** the assistant needs its key. The request behind the tool, `POST /api/screen`, needs none, as with a
+message: whoever reaches the dashboard can ask.
+
 ## What keeps it safe
 
 - The hand-written layouts are never written. A custom layout that stops being valid, for instance
@@ -174,3 +226,6 @@ hand-written layouts back; so does `reset_layout` before that.
 the second has a pretend model that streams, and goes wrong in each of the ways above. On 2026-12-26 it was also run
 end to end on the Mac: the real dashboard server, this one, and the official MCP client (`mcp`
 2.0.0) in both of its connection modes.
+
+A screen from a sentence: `test_asked_screen.py`, `test_asked_route.py` and `test_asked_view.py`, and for the page
+`frontend/tests/asked*.test.ts`.

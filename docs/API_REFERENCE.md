@@ -77,6 +77,19 @@ All of these want `X-Dashboard-Action: message`, and a JSON body of 4,096 bytes 
 `GET /api/message/events` is a stream (`text/event-stream`): the `message` feed's envelope, now and at each
 change.
 
+## A screen from a sentence
+
+Only where `[asked-screen] enabled` is set; 404 otherwise. Both want `X-Dashboard-Action: screen`.
+[DASHBOARD_MCP.md](DASHBOARD_MCP.md#a-screen-from-a-sentence) says what comes of it.
+
+| Request | What it does |
+|---|---|
+| `POST /api/screen` `{"sentence": "Show me the forecast for the garden", "minutes": 20, "by": "Assistant", "display": 1, "wait": 30}` | Asks for a screen. Only `sentence` is needed. The answer comes when it stands or there is none, or after `wait` seconds (50 at most, 0 if left out): `id`, `state` (`working`, `standing`, `failed`, `over`), and what stands (`kind`, `title`, `frames`, `display`, `until`) or why nothing does (`says`, `why`). 503: there is no model to ask |
+| `POST /api/screen` `{"id": "..."}` | Ends it. `id` may be left out: whichever there is |
+
+`/api/screen/job` and `/api/screen/model` are the page's own, for the making of a new one
+(`server/providers/asked_screen.py`, `frontend/src/lcars/asked/compose.ts`).
+
 ## The television
 
 Only where `[tv-input]` or `[tv-cast]` is enabled; 404 elsewhere.

@@ -82,6 +82,10 @@ sources = tempest, open-meteo
 | `[overpass] servers` | The OpenStreetMap search servers (Overpass) to ask for places, comma-separated, one after the other. Each one asked is told the position | Two public ones (`server/providers/overpass.py`) |
 | `[server] bind` | The address the server answers on. `0.0.0.0` lets the network past nginx | `127.0.0.1`, for nginx on the same box |
 | `[lines] <name>` | Your own line for a kind of reading, such as `grade = concern < 80, warning < 70` ([FEED_CARDS.md](FEED_CARDS.md#the-table-of-lines)) | The table `server/providers/lines.json` |
+| `[asked-screen] enabled` | `true`: a screen can be asked for in a sentence ([DASHBOARD_MCP.md](DASHBOARD_MCP.md#a-screen-from-a-sentence)) | Off: no such request, tool or feed |
+| `[asked-screen] minutes` | How long such a screen stands when nobody says, 1 to 720 | 60 |
+| `[asked-screen] llms` | The models for it, as for any purpose | `[llm] providers` |
+| `[asked-screen] records_dir` | Where what was asked and answered is written down | `asked-screens` in `[paths] cache_dir` |
 | `[feeds] modules` | Python modules that add the deployment's own feeds (`docs/REGISTRY_AND_EXTENSIONS.md`) | Only the server's own feeds |
 
 The camera wall's pictures come from Frigate, through the same site as the page. Its nginx needs two more

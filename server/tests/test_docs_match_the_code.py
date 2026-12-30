@@ -46,7 +46,7 @@ def test_every_address_is_in_the_reference_and_every_one_there_is_answered():
     reference = (COMPOSER / "docs/API_REFERENCE.md").read_text()
     named = {address.rstrip("/") for address in re.findall(r"/api/[a-z/-]+", reference)}
     # /api/ itself, and what goes on with a name: /api/feed/<name>
-    assert named - {"/api", "/api/feed"} == set(ds._ROUTES) | posts
+    assert named - {"/api", "/api/feed"} == set(ds._ROUTES) | posts | set(ds.ASKED_SCREEN_PATHS)
 
 
 def test_the_guide_for_a_provider_of_your_own_works_as_it_is_written(tmp_path, monkeypatch):

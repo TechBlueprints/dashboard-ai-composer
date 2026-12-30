@@ -50,7 +50,7 @@ the composer's own (`../lcars/look.tsx`). A deployment adds one with two files:
 
 | File | What it holds |
 |---|---|
-| `<name>.looks.tsx` | `export const looks: Record<string, Look> = { plain: { themes, Screen, MessageFrame } }` (`../looks/index.ts` says what each part is given) |
+| `<name>.looks.tsx` | `export const looks: Record<string, Look> = { plain: { themes, Screen, MessageFrame } }` (`../looks/index.ts` says what each part is given, and names two more for a screen asked for in a sentence) |
 | `<name>.catalog.json` | `{ "looks": [ ... ] }`, beside or without `"panes"`: one entry per look |
 
 A catalogue entry for a look:
@@ -166,6 +166,20 @@ made-up data (`scripts/lcars-home-room/bench.tsx`), and `--verify` then holds th
 
 **Before a description takes the place of a screen in code**, draw both on the same feeds at the
 display's true size and compare the pictures dot by dot.
+
+## What a saved screen is called
+
+Where a screen can be [asked for in a sentence](../../../docs/DASHBOARD_MCP.md#a-screen-from-a-sentence), a
+description may say beside its `ask` what people call the screen:
+
+```json
+{ "ask": "What the screen is for, in a sentence.", "called": ["the weather", "the pool"], "set": {} }
+```
+
+"Show me the weather" and "Can we see the pool, please?" then bring it at once, with no model asked. The whole
+sentence has to be the name: "Show me the weather for tomorrow's match" goes to the model, which is told the names
+too. So name only what the screen shows whole. A name that two screens have is no one's: the model chooses.
+Without `called`, a screen is found by its state's name and its frames' titles.
 
 ## Where a pane stands in the catalogue
 

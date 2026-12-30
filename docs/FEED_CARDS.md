@@ -41,6 +41,7 @@ when the server starts, and `server/tests/test_feed_cards.py` fails when a feed 
 | `old_after_minutes` | Older than this, the page says since when. This is the one place for it |
 | `gone_after_minutes` | Older than this, nothing in it is worth acting on, and it raises no alert. 1440, a day, if it does not say |
 | `never_old_because` | In place of `old_after_minutes`: why its data does not age |
+| `for_screens` | `false`: no new screen is made from it when one is asked for in a sentence (the settings, the layout, photos) |
 | `more_lines` | Lines for what the page works out of the feed, such as a load as a share of its circuit |
 
 A field's name is its path in the data: `[]` is each entry of a list and `*` any key. `**` is whatever else is
@@ -57,7 +58,9 @@ there, for an answer that is handed on as it came. A field is a sentence, or an 
 | `open` | `true`: what is inside it is not described |
 
 `Cards.of("pool").for_model(data)` gives the part of the data a model may have. What the card does not name is
-left out of it. No feed is given to a model this way yet: the function and the marks are there for the step that will.
+left out of it. A model that makes a [screen from a sentence](DASHBOARD_MCP.md#a-screen-from-a-sentence) is given
+its feeds this way, in the units people read, with what each field is and its line from the table in words
+(`server/providers/asked_view.py`); `title`, `about` and `called` are what it chooses the feeds by.
 
 ## The table of lines
 

@@ -209,14 +209,16 @@ const RULES: Record<string, () => Promise<{ default: unknown }>> = {
   violet: () => import("lcars-ai-composer/themes/violet.rules.json"),
 };
 
+export const themeRules = (theme: LcarsTheme) => RULES[kitTheme(theme)]().then((rules) => readRules(rules.default));
+
 /** The check of the drawn screen against the theme's rules: lcarsAudit() in
  *  the console, and in a development build as the screen changes. */
 export function useAudit(theme: LcarsTheme) {
   useEffect(() => {
     let undo = () => {};
     let live = true;
-    RULES[kitTheme(theme)]().then((rules) => {
-      if (live) undo = installAudit(readRules(rules.default), { watch: import.meta.env.DEV });
+    themeRules(theme).then((rules) => {
+      if (live) undo = installAudit(rules, { watch: import.meta.env.DEV });
     });
     return () => {
       live = false;

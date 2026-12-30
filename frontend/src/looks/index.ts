@@ -15,6 +15,7 @@
  */
 
 import type { ComponentType, ReactNode } from "react";
+import type { AskedScreen } from "../lib/askedScreen";
 
 /** What a look's screen is given. */
 export interface LookScreenProps {
@@ -54,6 +55,18 @@ export interface LookMessageProps {
   children?: ReactNode;
 }
 
+/** What a look is given of a screen somebody asked for in a sentence
+ *  (lib/askedScreen.ts), to draw it and to make it. */
+export interface LookAskedProps {
+  asked: AskedScreen;
+  display: number;
+  theme?: string;
+  /** The layout's night setting (lib/theme.ts). */
+  night?: "auto" | "on" | "off";
+  /** Ends it; left out on a display nobody can touch. */
+  onClose?: () => void;
+}
+
 export interface Look {
   /** Its colour themes, its own first. */
   themes: readonly string[];
@@ -63,6 +76,10 @@ export interface Look {
   /** Loads what the message frame needs; called when a message is known
    *  of, so that the frame is here before its first word is due. */
   preloadMessage?: () => unknown;
+  /** A screen a model composed: `Asked` draws one, and `AskedMaker` makes
+   *  one in the page (it draws nothing that is seen). Both or neither. */
+  Asked?: ComponentType<LookAskedProps>;
+  AskedMaker?: ComponentType<LookAskedProps>;
 }
 
 type LookFile = Record<string, Look>;
@@ -104,4 +121,10 @@ export function wholeDisplayLook(
   if (known(doc?.theme?.look)) return doc?.theme?.look as string;
   const used = Object.values(doc?.states ?? {}).map((state) => state.screen).find(known);
   return used ?? Object.keys(LOOKS).find((name) => LOOKS[name].MessageFrame);
+}
+
+/** The look that draws and makes a screen asked for in a sentence: that of
+ *  the display's messages if it can, else the first that can. */
+export function askedLook(messages: string | undefined): string | undefined {
+  return messages && LOOKS[messages]?.Asked ? messages : Object.keys(LOOKS).find((name) => LOOKS[name].Asked);
 }

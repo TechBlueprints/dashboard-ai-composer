@@ -14,8 +14,11 @@ import type { LayoutDocument } from "./layout/types";
 import { manifestPoller } from "./lib/manifest";
 import { useFeedEnvelope } from "./lib/useFeed";
 import { useFormFactor } from "./lib/formFactor";
+import { useAskedScreen } from "./lib/useAskedScreen";
+import { AskedNotice } from "./AskedNotice";
+import { PaneErrorBoundary } from "./panes/registry";
 import { ScreenMessage } from "./ScreenMessage";
-import { LOOKS, wholeDisplayLook } from "./looks";
+import { askedLook, LOOKS, wholeDisplayLook } from "./looks";
 import { PaneGallery, parseGalleryParam } from "./PaneGallery";
 
 // /?mock=<look> draws that look's screen on any dashboard
@@ -84,6 +87,10 @@ export default function App() {
   const layout = useMemo(() => doc && forDisplay(doc, DISPLAY), [doc]);
   const messageLook = wholeDisplayLook(layout);
   const messageColours = useLookTheme(doc?.theme, messageLook);
+  // A screen somebody asked for in a sentence (lib/askedScreen.ts)
+  const drawnBy = askedLook(messageLook);
+  const askedColours = useLookTheme(doc?.theme, drawnBy);
+  const here = useAskedScreen(DISPLAY);
   const [offline, setOffline] = useState(false);
 
   useLayoutSourceParam(
@@ -132,16 +139,38 @@ export default function App() {
     );
   }
 
+  const { asked, place, makes, end } = here ?? {};
+  const { Asked, AskedMaker } = (drawnBy && LOOKS[drawnBy]) || {};
+  const given = asked && { asked, display: DISPLAY, theme: askedColours, night: layout?.theme?.nightMode, onClose: DISPLAY === 1 ? end : undefined };
+  const home = layout && <LayoutEngine doc={layout} held={place?.kind === "saved" ? place.screen : undefined} onLeave={end} />;
+
   return (
     <div className="app">
-      {layout ? (
-        <LayoutEngine doc={layout} />
+      {home ? (
+        place?.kind === "composed" && given && Asked ? (
+          <PaneErrorBoundary key={given.asked.id} name="asked screen" instead={home}>
+            <Suspense fallback={home}>
+              <Asked {...given} />
+            </Suspense>
+          </PaneErrorBoundary>
+        ) : (
+          home
+        )
       ) : (
         <div className="app-loading">
           <div className="app-loading-text">Loading dashboard…</div>
         </div>
       )}
       {offline && <div className="offline-banner">Reconnecting…</div>}
+      {/* A key of its own: with the screen's, React would take the one for the other and begin the making again */}
+      {given && makes && AskedMaker && (
+        <PaneErrorBoundary key={`making ${given.asked.id}`} name="making of the asked screen" instead={<></>}>
+          <Suspense fallback={null}>
+            <AskedMaker {...given} />
+          </Suspense>
+        </PaneErrorBoundary>
+      )}
+      {here && (place?.kind === "working" || place?.kind === "failed") && <AskedNotice here={here} display={DISPLAY} look={messageLook} theme={messageColours} />}
       <ScreenMessage display={DISPLAY} look={messageLook} theme={messageColours} />
     </div>
   );

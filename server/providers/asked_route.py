@@ -141,6 +141,7 @@ def question(sentence: str, screens: List[Dict], cards: Dict[str, Any], now: str
     sentence. No data. ``cards``: the card of each feed to compose from."""
     def screen(s):
         said = [f'- "{s["name"]}" (display {s["display"]}): {s["for"]}'.rstrip()]
+        said += [f"People call it: {'; '.join(s['called'])}."] if s["called"] else []
         said += [f"Frames: {', '.join(s['frames'])}."] if s["frames"] else []
         said += [f"Reads: {', '.join(s['reads'])}."] if s["reads"] else []
         return " ".join(said)

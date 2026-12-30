@@ -34,6 +34,14 @@ function PlainFrame({ data, sender, onDismiss, children }: LookMessageProps) {
   );
 }
 
+/** The frame a look draws a message in, and its colours: the layout's
+ *  (`theme`), or those the address asks for (&theme=). */
+export function messageFrame(look?: string, theme?: string) {
+  const asked = new URLSearchParams(window.location.search).get("theme");
+  const themes = (look && LOOKS[look]?.themes) || [];
+  return { Frame: (look && LOOKS[look]?.MessageFrame) || PlainFrame, colours: themes.find((name) => name === asked) ?? theme };
+}
+
 interface MessageData {
   id: string;
   text: string;
@@ -139,9 +147,7 @@ export function ScreenMessage({ display = 1, look, theme }: { display?: number; 
     setGone(message.id);
     void fetch("/api/message", { method: "POST", headers: { "X-Dashboard-Action": "message" } }).catch(() => {});
   };
-  const asked = new URLSearchParams(window.location.search).get("theme");
-  const themes = (look && LOOKS[look]?.themes) || [];
-  const MessageFrame = (look && LOOKS[look]?.MessageFrame) || PlainFrame;
+  const { Frame: MessageFrame, colours } = messageFrame(look, theme);
   const { id, ...words } = wordsOf(message);
   return (
     <div className="message-over" role="alert" aria-label={words.text}
@@ -152,7 +158,7 @@ export function ScreenMessage({ display = 1, look, theme }: { display?: number; 
             total: Math.round((message.until - (message.ended ?? message.starts)) / 1000),
             left: Math.ceil((message.until - now) / 1000),
           }}
-          theme={themes.find((name) => name === asked) ?? theme} onDismiss={display === 1 ? dismiss : undefined}>
+          theme={colours} onDismiss={display === 1 ? dismiss : undefined}>
           {!message.streamed && <TypedWords key={message.id} message={message} now={now} />}
         </MessageFrame>
       </Suspense>

@@ -5,6 +5,7 @@ with the host's paths moved into a temporary folder and with stand-ins for
 systemctl, nginx and the journal, so the steps that matter when something is
 wrong are tried: a refused site, a host with no unit, a server that dies."""
 
+import json
 import os
 import re
 import shutil
@@ -238,6 +239,15 @@ def test_a_layout_with_an_odd_name_is_a_file_and_nothing_else(host):
     shutil.copy(host.deployment / "layouts/example.landscape.json", host.deployment / "layouts" / odd)
     assert host.deploy().returncode == 0
     assert host.path(f"etc/dashboard/layouts/{odd}").exists()
+
+
+def test_the_home_screens_descriptions_go_beside_the_layouts(host):
+    host.install_unit()
+    homes = host.deployment / "layouts/home"
+    homes.mkdir(parents=True, exist_ok=True)
+    (homes / "workshop.1.json").write_text('{"ask": "The kiln and the glazes"}')
+    assert host.deploy().returncode == 0
+    assert json.loads(host.path("etc/dashboard/layouts/home/workshop.1.json").read_text())["ask"]
 
 
 def test_a_host_no_line_names_is_refused_before_anything_is_built(host):

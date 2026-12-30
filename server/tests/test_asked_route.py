@@ -80,7 +80,7 @@ def test_the_question_has_the_screens_and_the_cards_and_no_data(screens):
     assert route.decide("What can we eat?", screens, CARDS, model, "Monday, 5:00 PM") == {
         "kind": "compose", "value": ["oven"], "minutes": None, "by": "model"}
     (_, user, turns, schema), = model.asked
-    assert '- "kitchen" (display 1): What is cooking. Frames: Oven. Reads: oven, pantry.' in user
+    assert '- "kitchen" (display 1): What is cooking. People call it: the oven; the kitchen. Frames: Oven. Reads: oven, pantry.' in user
     assert "- oven: Oven. About the oven. People say: the roast." in user
     assert 'The person says: "What can we eat?"' in user and "Monday, 5:00 PM" in user and "storm" not in user
     assert turns == []

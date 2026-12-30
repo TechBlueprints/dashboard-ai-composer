@@ -128,11 +128,13 @@ echo "[deploy] Python tree packed${DEPLOYMENT_PACKAGES[*]+ (with ${DEPLOYMENT_PA
 PANES_JSON="$(python3 "$SERVER_DIR/providers/layout/catalog.py" "$DEPLOYMENT_DIR/frontend/src/deployment")"
 
 # ── The hand-written layouts, every one in the folder ─────────────────────────
+# And the home screens' descriptions beside them (home/): the page has those built
+# in, and the server reads there what each saved screen is for (asked_route.py)
 LAYOUT_FILES=""
-for layout in "$LAYOUTS_DIR"/*.json; do
+for layout in "$LAYOUTS_DIR"/*.json "$LAYOUTS_DIR"/home/*.json; do
     [ -f "$layout" ] || continue
     LAYOUT_FILES="$LAYOUT_FILES
-cat > /etc/dashboard/layouts/$(printf %q "$(basename "$layout")") << 'JSONEOF'
+cat > /etc/dashboard/layouts/$(printf %q "${layout#"$LAYOUTS_DIR"/}") << 'JSONEOF'
 $(cat "$layout")
 JSONEOF
 "
@@ -158,7 +160,7 @@ fi
 run_on_host << SHELL
 set -e
 
-mkdir -p "$REMOTE_PY_ROOT" /etc/dashboard/layouts /var/www/dashboards/app
+mkdir -p "$REMOTE_PY_ROOT" /etc/dashboard/layouts/home /var/www/dashboards/app
 
 # ── nginx site config ─────────────────────────────────────────────────────────
 # First, so that a site nginx refuses stops the deploy with the host as it was.

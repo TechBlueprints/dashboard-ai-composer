@@ -2,7 +2,7 @@
  * LCARS as a look (looks/index.ts): the entry the page finds it by. A
  * layout state asks for it with "screen": "lcars", and /?mock=lcars draws
  * it on any dashboard. Everything else of LCARS is in this folder, and is
- * loaded only when its screen or its message frame is first shown, so a
+ * loaded only when its screen, its message frame or a screen asked for is first shown, so a
  * dashboard that never shows it does not load its styles and its font.
  *
  * Its settings in a layout's theme: "lcars" (the colours, one of
@@ -18,6 +18,8 @@ import { LCARS_THEMES } from "./themes";
 const LcarsMock = lazy(() => import("./LcarsMock").then((m) => ({ default: m.LcarsMock })));
 const frame = () => import("./MessageFrame");
 const Frame = lazy(() => frame().then((m) => ({ default: m.MessageFrame })));
+const Asked = lazy(() => import("./asked/AskedScreen").then((m) => ({ default: m.AskedScreen })));
+const AskedMaker = lazy(() => import("./asked/AskedMaker").then((m) => ({ default: m.AskedMaker })));
 
 const known = (theme: string | undefined) => LCARS_THEMES.find((name) => name === theme);
 
@@ -34,5 +36,5 @@ function MessageFrame({ theme, ...rest }: LookMessageProps) {
 }
 
 export const looks: Record<string, Look> = {
-  lcars: { themes: LCARS_THEMES, Screen, MessageFrame, preloadMessage: frame },
+  lcars: { themes: LCARS_THEMES, Screen, MessageFrame, preloadMessage: frame, Asked, AskedMaker },
 };

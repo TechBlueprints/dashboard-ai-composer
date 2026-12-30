@@ -6,6 +6,9 @@
  *      wins — e.g. the "driving" state while the RV moves.
  *   2. Otherwise the states WITHOUT `when` form a ring cycled by their
  *      dwellSeconds.
+ *   A state somebody asked for in a sentence (`held`, lib/askedScreen.ts) goes
+ *   before both while it is asked for, except that a crisis by the rules has the
+ *   display's own states back.
  *
  * Geometry: v2 documents carry no grid — the deterministic packer computes
  * rectangles from the pane catalog's size/aspect constraints and each
@@ -29,6 +32,7 @@ import {
 import type { LayoutDocument, LayoutState, Slot, WhenCondition } from "./types";
 import { feedStore } from "../lib/feedStore";
 import { useNightMode } from "../lib/theme";
+import { useFeed } from "../lib/useFeed";
 import { PaneErrorBoundary, PaneHost } from "../panes/registry";
 import { RotationSlot } from "./RotationSlot";
 import { GroupBox, useElementSize } from "./GroupBox";
@@ -188,7 +192,15 @@ export function useLookTheme(theme: LayoutDocument["theme"] | undefined, look: s
   return lookTheme(theme, look, today);
 }
 
-export function LayoutEngine({ doc }: { doc: LayoutDocument }) {
+/** Whether a rule finds a crisis now ("alerts" feed, server/spool/alerts.py). */
+function useCrisis(): boolean {
+  const alerts = useFeed<{ panes?: Record<string, { severity: string }[]> }>("alerts");
+  return Object.values(alerts?.panes ?? {}).some((pane) => pane.some((alert) => alert.severity === "critical"));
+}
+
+/** `held`: the state that is asked for, and `onLeave`: somebody turned to
+ *  another one at the display. */
+export function LayoutEngine({ doc, held, onLeave }: { doc: LayoutDocument; held?: string; onLeave?: () => void }) {
   useNightMode(doc.theme?.nightMode ?? "auto");
 
   // A pane tapped to fullscreen. While zoomed, the state ring pauses and
@@ -201,12 +213,21 @@ export function LayoutEngine({ doc }: { doc: LayoutDocument }) {
   // A layout change (deploy/regeneration) clears any zoom.
   useEffect(() => setZoomed(null), [doc]);
 
+  const crisis = useCrisis();
+  const pinned = held && doc.states[held] && !crisis ? held : null;
   const conditional = useMatchedConditionalState(doc);
   const [ringState, advanceRing, turns, showState] = useStateRing(
     doc,
-    conditional === null && zoomed === null,
+    pinned === null && conditional === null && zoomed === null,
   );
-  const activeName = conditional ?? ringState;
+  const activeName = pinned ?? conditional ?? ringState;
+  const leaveTo = useCallback(
+    (name: string) => {
+      showState(name);
+      onLeave?.();
+    },
+    [showState, onLeave],
+  );
   // The look that draws this state, if it asks for one the page has
   const activeScreen = activeName ? doc.states[activeName]?.screen : undefined;
   const Look = activeScreen ? LOOKS[activeScreen] : undefined;
@@ -223,11 +244,13 @@ export function LayoutEngine({ doc }: { doc: LayoutDocument }) {
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touchStart.current;
     touchStart.current = null;
-    if (!start || conditional !== null || zoomed !== null) return;
+    if (!start || (conditional !== null && pinned === null) || zoomed !== null) return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dt = Date.now() - start.t;
     if (Math.abs(dx) >= SWIPE_MIN_PX && dt <= SWIPE_MAX_MS) {
-      advanceRing(dx < 0 ? 1 : -1);
+      const step = dx < 0 ? 1 : -1;
+      if (pinned === null) advanceRing(step);
+      else if (turns.length > 1) leaveTo(turns[(turns.indexOf(pinned) + step + turns.length) % turns.length]);
     }
   };
 
@@ -249,8 +272,8 @@ export function LayoutEngine({ doc }: { doc: LayoutDocument }) {
               <Look.Screen
                 display={doc.states[activeName].display ?? 1}
                 state={activeName}
-                turns={conditional === null ? turns : undefined}
-                onShow={showState}
+                turns={pinned !== null || conditional === null ? turns : undefined}
+                onShow={pinned === null ? showState : leaveTo}
                 theme={lookColours}
                 settings={doc.theme ?? {}}
               />
