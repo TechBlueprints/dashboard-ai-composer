@@ -207,8 +207,8 @@ function Screen({ display, theme: set, showing }: { display: number; theme?: Lca
   if (params.get("home") === "described") {
     const { state, turns, onShow } = showing;
     const home = savedHome(dash, display, state ?? params.get("state") ?? undefined, currentFormFactor() === "portrait");
-    // Only being looked at, a trailer's screen shows samples (TrailerScreens)
-    const samples = state === undefined && display === 1 && dash !== "travel";
+    // Only being looked at, a trailer's screen shows samples (TrailerScreens), and no other's
+    const samples = state === undefined && display === 1 && dash !== "travel" && dash !== "camera-wall" && !OWN[dash];
     if (home)
       return (
         <LcarsSampleContext.Provider value={samples}>

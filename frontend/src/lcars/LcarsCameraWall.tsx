@@ -19,7 +19,7 @@
  * the cards stay in the order they came and CSS `order` places them.
  */
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArmBlock,
   ArmFill,
@@ -38,6 +38,7 @@ import {
   StripName,
   StripValue,
   columnHeight,
+  type FrameShade,
 } from "lcars-ai-composer";
 import {
   bestGrid,
@@ -244,7 +245,31 @@ function reason({ cams, defaulted, player, detector }: Wall): string {
   return `People seen · last ${Math.round(HOLD / 60_000)} min · ${cams.length} camera${cams.length === 1 ? "" : "s"}`;
 }
 
-function CameraFrame({ arm }: { arm: "left" | "right" }) {
+/** The cameras in their frame. The title and the clock stand in its top bar;
+ *  a screen that says them itself (home/widgets.tsx) gives its own. */
+export function CameraFrame({
+  arm,
+  shade = "a",
+  railLead = (
+    <>
+      <Seg width={arm === "right" ? RAIL_CAP : RAIL_LEAD} />
+      <RailTitle>Cameras</RailTitle>
+    </>
+  ),
+  // The clock is here in both: the weather's bar has no room for it beside
+  // its own name
+  railEnd = (
+    <>
+      <RailClock />
+      <Seg width={arm === "right" ? RAIL_END : RAIL_CAP} />
+    </>
+  ),
+}: {
+  arm: "left" | "right";
+  shade?: FrameShade;
+  railLead?: ReactNode;
+  railEnd?: ReactNode;
+}) {
   const wall = useCameraWall();
   const rows = frameRows([ROWS]);
   // What does not answer is a block of the arm, which is otherwise solid
@@ -253,20 +278,16 @@ function CameraFrame({ arm }: { arm: "left" | "right" }) {
   return (
     <Frame
       arm={arm}
-      shade="a"
+      shade={shade}
       // The house's own cameras, sent to this screen
       about="talk"
       rows={rows}
       armWidth={SIDE_ARM}
       top={
         <>
-          <Seg width={arm === "right" ? RAIL_CAP : RAIL_LEAD} />
-          <RailTitle>Cameras</RailTitle>
+          {railLead}
           <Seg grow />
-          {/* The clock is here in both: the weather's bar has no room for it
-              beside its own name */}
-          <RailClock />
-          <Seg width={arm === "right" ? RAIL_END : RAIL_CAP} />
+          {railEnd}
         </>
       }
       bottom={

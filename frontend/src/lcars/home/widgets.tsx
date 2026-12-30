@@ -14,6 +14,7 @@ import { feedStore } from "../../lib/feedStore";
 import { nowDate } from "../clock";
 import { LcarsBoardMapPane } from "../LcarsBoardMapPane";
 import { LcarsBoardPane, useBoardState, type BoardFeeds, type BoardState } from "../LcarsBoardPane";
+import { CameraFrame } from "../LcarsCameraWall";
 import { LcarsEnvironmentPane } from "../LcarsEnvironmentPane";
 import { LcarsHereMapPane } from "../LcarsHereMapPane";
 import { LcarsMotionPane, MOTION_FEEDS } from "../LcarsMotionPane";
@@ -154,6 +155,11 @@ function planRows(data: Record<string, unknown>): OwnRows {
   return { least: min, want, most: max, urgent };
 }
 
+/** Live video: which cameras are up is worked out in the frame, not in a feed. */
+function CameraWall({ arm, shade, railLead, railEnd }: OwnFrameProps) {
+  return <CameraFrame arm={arm} shade={shade} railLead={railLead ?? null} railEnd={railEnd ?? null} />;
+}
+
 const room = (name: keyof typeof ROOM.widgets) => ROOM.widgets[name] as OwnRoom;
 
 ownWidget("place-photo", { frame: PlacePhoto, room: room("place-photo") });
@@ -176,3 +182,4 @@ ownWidget("power-pair-stores", { frame: PowerPairStores, room: room("power-pair-
 ownWidget("power-pair-readings", { frame: PowerPairReadings, room: room("power-pair-readings") });
 // One break more than it draws, as its place on the screen has always had
 ownWidget("day-plan", { frame: DayPlan, room: room("day-plan"), rows: planRows, breaks: 1 });
+ownWidget("camera-wall", { frame: CameraWall, room: room("camera-wall") });

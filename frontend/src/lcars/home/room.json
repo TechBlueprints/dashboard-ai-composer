@@ -13,6 +13,7 @@
     "power-stores": { "rows": { "least": 6, "want": 8, "most": 12 }, "width": { "least": 76, "want": 86 } },
     "power-distribution": { "rows": { "least": 16, "want": 16, "most": 16 }, "width": { "least": 38, "want": 60 } },
     "power-pair-stores": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 50, "want": 80 }, "width": { "least": 44, "want": 47 } },
-    "power-pair-readings": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 50, "want": 80 }, "width": { "least": 39, "want": 39 } }
+    "power-pair-readings": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 50, "want": 80 }, "width": { "least": 39, "want": 39 } },
+    "camera-wall": { "rows": { "least": 24, "want": 24, "most": 24 }, "width": { "least": 120, "want": 135 } }
   }
 }

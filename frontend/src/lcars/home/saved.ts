@@ -13,6 +13,9 @@ export type HomeDoc = Pick<ScreenDoc, "ask" | "edited" | "touch"> & {
   /** How large it is drawn (the kit's LcarsScreen). "width": as large as a
    *  display as high as this one is wide, which is how a tall one is read. */
   scale?: number | "width";
+  /** Read from across a room, as a second display is: drawn as large as one
+   *  (useDisplayScale), and with `scale: "width"` by that and its shape. */
+  far?: boolean;
 };
 
 const files = import.meta.glob<HomeDoc>("../../deployment/home/*.json", { eager: true, import: "default" });

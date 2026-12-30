@@ -73,7 +73,8 @@ export function HomeScreen({ doc, dashboard, theme, display, turns, onShow }: { 
   const now = useNow();
   const [w, h] = useWindow();
   const far = useDisplayScale();
-  const scale = doc.scale === "width" ? w / h : (doc.scale ?? (display > 1 ? far : 1));
+  const usual = display > 1 || doc.far ? far : 1;
+  const scale = doc.scale === "width" ? (usual * w) / h : (doc.scale ?? usual);
   const size = useMemo(() => sizeOf(w, h, scale), [w, h, scale]);
   // A part shown alone, where the display is touched
   const { alone, onOpen, onClose } = usePartAlone();
