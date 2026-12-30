@@ -105,6 +105,63 @@ anywhere. No catalogue entry is needed: the look, its themes, its settings and i
 LCARS's. Build it from the kit's parts (`lcars-ai-composer`) in `LcarsScreen` of `../lcars/kit.tsx`.
 It is loaded with the LCARS look, not with the page.
 
+## A home screen as a description
+
+A dashboard's LCARS home screen can be a file of data in place of code: which columns it has, what
+stands in each, and which feed each thing is read from. The kit's composer draws it
+(`../lcars/home/HomeScreen.tsx`), and no model has a part in it.
+
+**No display is drawn from one by itself yet.** With `&home=described` on the address, a dashboard
+that has a description for that display is drawn from it. Without that, or without a file, its
+screen is the one written in code.
+
+A deployment keeps one file for each display beside its layouts,
+`layouts/home/<dashboard>.<display>.json` (`1` for the first display, `2` for a second), and
+`stage-frontend.sh` lays them in `home/` in this folder when the page is built.
+
+```json
+{
+  "ask": "What the screen is for, in a sentence.",
+  "touch": true,
+  "set": {
+    "title": "{here.title}",
+    "clock": "weather",
+    "columns": [
+      { "width": 3, "frames": [
+        { "id": "photo", "title": "Places nearby", "about": "generate", "holds": true,
+          "widgets": [{ "widget": "place-photo", "data": { "reads": "activities" } }] }
+      ] },
+      { "width": 2, "row": { "least": 3.8, "most": 6 }, "frames": [
+        { "id": "weather", "title": "Atmospheric", "about": "link",
+          "widgets": [{ "widget": "weather-days", "data": { "reads": "weather" } }] },
+        { "id": "plan", "title": "Itinerary", "about": "mission",
+          "widgets": [{ "widget": "day-plan", "data": { "reads": "itinerary" } }] }
+      ] }
+    ]
+  }
+}
+```
+
+- `set` is the kit's set screen; its README ("A screen you lay out yourself") and its
+  `src/composer/spec.ts` say what a column and a frame may have. How many rows a frame gets is
+  not in the file: it follows what the frame holds now.
+- `touch`: the display is touched, so a frame can be given its whole column for a minute.
+- `scale`: how large it is drawn. Left out, a second display takes the scale it has now.
+- A widget is one of the kit's, with its data as values or as pointers (`"{weather.current.uv}"`),
+  or one of the dashboard's own whole frames, which names the feed it reads. Those have a page, a
+  schema and a measured room in `../lcars/home/` (`widgets/`, `room.json`).
+- Beside the feeds there is `here`: `{here.title}` is the place we are at and `{here.wider}` the
+  wider one, as the screens written in code name them.
+
+**Another widget of the dashboard's own.** Register it in `../lcars/home/widgets.tsx`
+(`ownWidget`), give it a page and a schema in `../lcars/home/widgets/`, and measure its room:
+`node scripts/lcars-home-room/measure.mjs --widgets=<its name>` draws it alone at many sizes with
+made-up data (`scripts/lcars-home-room/bench.tsx`), and `--verify` then holds the numbers in
+`room.json` to the drawing, in every theme.
+
+**Before a description takes the place of a screen in code**, draw both on the same feeds at the
+display's true size and compare the pictures dot by dot.
+
 ## Where a pane stands in the catalogue
 
 A catalogue entry is added at the end. `"after": "<pane>"` puts it behind that pane instead. The

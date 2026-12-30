@@ -41,6 +41,7 @@ import {
   StripName,
   StripValue,
   useSwipe,
+  type FrameShade,
 } from "lcars-ai-composer";
 import { Lamp, type Signal } from "./kit";
 
@@ -92,6 +93,7 @@ export function LcarsPhotoPane({
   list,
   shade = "a",
   rows: n = ROWS,
+  feed = "activities",
 }: {
   /** Which side the frame's arm is on: the screen's outer side, unless an
    *  address asks for another arrangement (LcarsScreen, LCARS_FRAMES). */
@@ -103,12 +105,14 @@ export function LcarsPhotoPane({
   /** What stands over the lower rows of the picture: how many rows, and
    *  their cells (arm and body) from row `first` on. */
   list?: { rows: number; draw: (rows: FrameRows, first: number) => ReactNode } | null;
-  shade?: "a" | "b";
+  shade?: FrameShade;
   /** The frame's rows, where it is lower than on a wide screen: the strip
    *  over the picture is one of them. */
   rows?: number;
+  /** Where its places are read from. */
+  feed?: string;
 }) {
-  const { activities, index } = useSpotlight();
+  const { activities, index } = useSpotlight(undefined, feed);
   const place = activities.length > 0 ? activities[index % activities.length] : null;
   const kind = place ? (KINDS[place.category ?? ""] ?? KINDS.unique) : null;
   const drive = driveText(place?.drive_time);
@@ -133,9 +137,9 @@ export function LcarsPhotoPane({
         // The lamp is at the bar's open end: places fetched over the network
         <>
           {railLead}
-          {arm === "right" && <Lamp feed="activities" signal="link" />}
+          {arm === "right" && <Lamp feed={feed} signal="link" />}
           <Seg grow />
-          {arm === "left" && <Lamp feed="activities" signal="link" />}
+          {arm === "left" && <Lamp feed={feed} signal="link" />}
           {railEnd}
         </>
       }

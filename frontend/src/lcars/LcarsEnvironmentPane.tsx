@@ -40,6 +40,7 @@ import {
   type ReadoutGridCell,
   type RowDemand,
   type State,
+  type FrameShade,
 } from "lcars-ai-composer";
 import { levelAt, shownAt, type Level } from "../lib/feedCard";
 import { useOldData } from "../lib/useFeed";
@@ -105,9 +106,7 @@ const WIDE_PRIORITY = ["Hi / Lo", "Precip", "UV peak", "Noon", "Evening", "Morni
 /** The rows the wide frame needs: the header row and four of forecast,
  *  which is also what its current-conditions panel needs. With more it
  *  shows the rest of the forecast, up to all eight rows. */
-export function useEnvironmentDemand(): RowDemand {
-  return { min: WIDE_ROWS, want: WIDE_ROWS, max: 1 + WIDE_PRIORITY.length };
-}
+export const ENVIRONMENT_DEMAND: RowDemand = { min: WIDE_ROWS, want: WIDE_ROWS, max: 1 + WIDE_PRIORITY.length };
 
 /** An icon slug as words, for feeds whose days carry no conditions text. */
 const iconWords = (icon?: string) => icon?.replace(/-(day|night)$/, "").replace(/-/g, " ");
@@ -143,6 +142,7 @@ export function LcarsEnvironmentPane({
   rows: wideRows = WIDE_ROWS,
   armWidth = LABEL_W,
   sun = true,
+  feed = "weather",
 }: {
   /** Which side the frame's arm is on: the screen's outer side. */
   arm?: "left" | "right";
@@ -157,11 +157,13 @@ export function LcarsEnvironmentPane({
   sun?: boolean;
   railLead?: ReactNode;
   railEnd?: ReactNode;
-  shade?: "a" | "b";
+  shade?: FrameShade;
   /** The place the readings are for, when the weather feed does not say. */
   place?: string;
+  /** Where the weather is read from. */
+  feed?: string;
 }) {
-  const { data: w, card, sample } = useLcarsFeed<Weather>("weather");
+  const { data: w, card, sample } = useLcarsFeed<Weather>(feed);
   /** A temperature as people read it. */
   const deg = (path: string, value?: number | null) => {
     const f = shownAt(card, path, value);
@@ -170,7 +172,7 @@ export function LcarsEnvironmentPane({
   const level = (path: string, value?: number | null): State => levelAt(card, path, value);
   /** The index for a pill, and the state that colours it. */
   const uvPill = (uv: number) => ({ pill: String(Math.round(uv)), pillState: level("current_conditions.uv", uv) });
-  const old = useOldData("weather");
+  const old = useOldData(feed);
   const gone = !!old?.gone;
   const c = w?.current_conditions;
   // The sample's days are long over: they are shown as if it were the first of them
@@ -299,12 +301,12 @@ export function LcarsEnvironmentPane({
         // of the top bar where the frame is wide, and of the bottom bar
         // where it is not
         <>
-          {wide && arm === "right" && <Lamp feed="weather" signal="link" />}
+          {wide && arm === "right" && <Lamp feed={feed} signal="link" />}
           {railLead}
           <Seg grow>
             <Caption>Atmospheric</Caption>
           </Seg>
-          {wide && arm === "left" && <Lamp feed="weather" signal="link" />}
+          {wide && arm === "left" && <Lamp feed={feed} signal="link" />}
           {railEnd}
         </>
       }
@@ -317,10 +319,10 @@ export function LcarsEnvironmentPane({
           </Seg>
           {old && (
             <Seg>
-              <Stale feed="weather" />
+              <Stale feed={feed} />
             </Seg>
           )}
-          {!wide && <Lamp feed="weather" signal="link" />}
+          {!wide && <Lamp feed={feed} signal="link" />}
         </>
       }
     >

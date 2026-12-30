@@ -24,6 +24,16 @@ mkdir -p "$STAGE"
 STAGE="$(cd "$STAGE" && pwd)"
 # One pass over both: with the same file in two sources the first named wins
 rsync -a --delete \
+    --exclude /src/deployment/home \
     --exclude node_modules --exclude dist --exclude '*.tsbuildinfo' --exclude .DS_Store \
     "$OVERLAY/" "$HERE/frontend/" "$STAGE/"
+# The deployment's home screens, kept beside its layouts, go where the page
+# looks for them (src/lcars/home/saved.ts)
+HOMES="$OVERLAY/../layouts/home"
+if [ -d "$HOMES" ]; then
+    mkdir -p "$STAGE/src/deployment/home"
+    rsync -a --delete --include '*.json' --exclude '*' "$HOMES/" "$STAGE/src/deployment/home/"
+else
+    rm -rf "$STAGE/src/deployment/home"
+fi
 ln -sfn "$HERE/frontend/node_modules" "$STAGE/node_modules"

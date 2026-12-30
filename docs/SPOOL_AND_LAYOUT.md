@@ -170,6 +170,9 @@ impossible by construction.
   slot with swipe-to-advance.
 - `panes/` — one component per catalog entry; `registry.tsx` maps names to
   components (a pytest cross-checks catalog ↔ registry ↔ shipped layouts).
+- `lcars/home/` — draws an LCARS home screen from a saved description, on
+  `&home=described` only (`src/deployment/README.md`, "A home screen as a
+  description").
 - One build serves every dashboard of a deployment: identity comes from the `config`
   feed at runtime, pane availability from the manifest, arrangement from the
   layout feed.
@@ -187,7 +190,7 @@ pattern, config, and whether the host's nginx and sshd are set up by
 something else); `./deploy.sh <host> <dashboard.conf>` names one by hand.
 Every layout in its `layouts/` is shipped, its `server/` packages go beside
 `providers/`, and its `frontend/` is laid over this one when the page is
-built (`stage-frontend.sh`). The deploy stops before
+built (`stage-frontend.sh`), with the home screens in `layouts/home/`. The deploy stops before
 it connects when a deployment's pane is refused by the catalogue.
 `DEPLOY_DRY_RUN=1 ./deploy.sh <host>` prints what would run on the host and
 sends nothing.

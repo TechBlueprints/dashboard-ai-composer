@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Photo board",
+  "description": "A wall of pictures of several sizes, the household's own and those of places nearby, changing one at a time beside one that is featured.",
+  "type": "object",
+  "required": [
+    "photos",
+    "places"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "photos": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the household's own photos come from: area-photos."
+    },
+    "places": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the places nearby come from: activities."
+    }
+  }
+}

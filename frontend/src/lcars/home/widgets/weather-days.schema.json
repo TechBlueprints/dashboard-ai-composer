@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Weather and the days ahead",
+  "description": "The weather now, the next hours in words and the next days, on the rows of its frame.",
+  "type": "object",
+  "required": [
+    "reads"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the weather comes from: weather."
+    },
+    "place": {
+      "type": "string",
+      "description": "The wider place the weather is for, in the frame's bar. A pointer as a rule: {here.wider}."
+    }
+  }
+}

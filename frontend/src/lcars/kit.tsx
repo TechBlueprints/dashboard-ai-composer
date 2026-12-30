@@ -155,6 +155,22 @@ const RULES: Record<string, () => Promise<{ default: unknown }>> = {
   violet: () => import("lcars-ai-composer/themes/violet.rules.json"),
 };
 
+/** The check of the drawn screen against the theme's rules: lcarsAudit() in
+ *  the console, and in a development build as the screen changes. */
+export function useAudit(theme: LcarsTheme) {
+  useEffect(() => {
+    let undo = () => {};
+    let live = true;
+    RULES[kitTheme(theme)]().then((rules) => {
+      if (live) undo = installAudit(readRules(rules.default), { watch: import.meta.env.DEV });
+    });
+    return () => {
+      live = false;
+      undo();
+    };
+  }, [theme]);
+}
+
 /** One of the dashboard's screens: the kit's screen in the theme the
  *  dashboard names, at the hour the address holds the clock at (&at=),
  *  with the dashboard's own columns. The wrapper takes no room: it only
@@ -172,19 +188,7 @@ export function LcarsScreen({
   scale?: number;
   children: ReactNode;
 }) {
-  // The check of the drawn screen against the theme's rules: lcarsAudit() in
-  // the console, and in a development build as the screen changes
-  useEffect(() => {
-    let undo = () => {};
-    let live = true;
-    RULES[kitTheme(theme)]().then((rules) => {
-      if (live) undo = installAudit(readRules(rules.default), { watch: import.meta.env.DEV });
-    });
-    return () => {
-      live = false;
-      undo();
-    };
-  }, [theme]);
+  useAudit(theme);
   return (
     <div className={`dash-lcars cols-${cols}${frames ? ` frames-${frames}` : ""}`} style={{ display: "contents" }}>
       <KitScreen theme={kitTheme(theme)} columns={[...COLUMNS[cols]]} scale={scale} clock={nowDate}>

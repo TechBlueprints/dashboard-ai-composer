@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Place photo",
+  "description": "One place nearby at a time as a large picture, with its name, its kind, how far and which way it is.",
+  "type": "object",
+  "required": [
+    "reads"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the places come from: activities."
+    },
+    "tv": {
+      "type": "boolean",
+      "description": "True where a second display can be sent the dashboard: its keys stand in the bottom bar. Leave it out elsewhere."
+    }
+  }
+}

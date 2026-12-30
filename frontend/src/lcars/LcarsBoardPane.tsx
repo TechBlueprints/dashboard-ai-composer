@@ -35,13 +35,14 @@
  * Not done: live photos and clips play as stills.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFeed } from "../lib/useFeed";
 import type { SpotlightActivity } from "../lib/useSpotlight";
 import {
   boardLattice,
   PictureBoard,
   type BoardCard,
+  type FrameShade,
   ArmFill,
   Caption,
   Frame,
@@ -316,6 +317,8 @@ function cardOf(item: Item, place: number, since: number): BoardCard {
 /** What the board shows: the lists it goes down, and the picture on each
  *  card now, which the map marks (LcarsBoardMapPane). */
 export interface BoardState {
+  /** The feeds they are from. */
+  feeds: BoardFeeds;
   photos: Item[];
   places: Item[];
   /** What each card shows; a card's number is its place here, from 1. */
@@ -327,12 +330,17 @@ export interface BoardState {
   place?: string;
 }
 
+export interface BoardFeeds {
+  photos: string;
+  places: string;
+}
+
 /** The board's state. Called once, by the screen that holds the board and
  *  its map (LcarsMock, SecondDisplay): the clock the cards change by is in
  *  here. */
-export function useBoardState(): BoardState {
-  const area = useFeed<AreaPhotos>("area-photos");
-  const activities = useFeed<ActivitiesData>("activities");
+export function useBoardState(from: BoardFeeds = { photos: "area-photos", places: "activities" }): BoardState {
+  const area = useFeed<AreaPhotos>(from.photos);
+  const activities = useFeed<ActivitiesData>(from.places);
 
   const photos = useMemo(() => (area?.photos ?? []).filter((p) => p.photo_url), [area]);
   // With the photo list, the activities feed gives the places only: its own
@@ -355,19 +363,38 @@ export function useBoardState(): BoardState {
   const shown = cards.map((card) => (card ? (latest.get(keyOf(card)) ?? card) : null));
 
   const place = area?.location_name || activities?.location_name;
-  return { photos, places, shown, since, area, place };
+  return { feeds: from, photos, places, shown, since, area, place };
 }
 
 export function LcarsBoardPane({
   board,
   arm = "left",
+  shade = "a",
+  railLead = (
+    <>
+      {/* After the corner a run of bar; at the bar's open end, a cap */}
+      <Seg width={arm === "right" ? RAIL_CAP : RAIL_LEAD} />
+      <RailTitle>Places nearby</RailTitle>
+    </>
+  ),
+  railEnd = (
+    <>
+      <RailClock />
+      {/* With the arm on the right the bar runs on into its corner */}
+      {arm === "right" && <Seg width={RAIL_END} />}
+    </>
+  ),
 }: {
   board: BoardState;
   /** The arm is on the screen's outer side, the left. On the right it
    *  stands beside the column's arms (LcarsScreen, LCARS_FRAMES). */
   arm?: "left" | "right";
+  shade?: FrameShade;
+  /** The screen's title, at the start of the top bar, and the clock, at its end. */
+  railLead?: ReactNode;
+  railEnd?: ReactNode;
 }) {
-  const { photos, shown, since } = board;
+  const { feeds, photos, shown, since } = board;
 
   const rows = frameRows([1]);
   // Who took each picture is on its card
@@ -376,7 +403,7 @@ export function LcarsBoardPane({
   return (
     <Frame
       arm={arm}
-      shade="a"
+      shade={shade}
       // What is shown is the dashboard's own pick
       about="generate"
       rows={rows}
@@ -385,14 +412,10 @@ export function LcarsBoardPane({
         // The lamp is at the bar's open end: photos and places fetched over
         // the network. The clock is the last thing in this frame's rail.
         <>
-          {/* After the corner a run of bar; at the bar's open end, a cap */}
-          <Seg width={arm === "right" ? RAIL_CAP : RAIL_LEAD} />
-          <RailTitle>Places nearby</RailTitle>
+          {railLead}
           <Seg grow />
-          <Lamp feed={photos.length > 0 ? "area-photos" : "activities"} signal="link" />
-          <RailClock />
-          {/* With the arm on the right the bar runs on into its corner */}
-          {arm === "right" && <Seg width={RAIL_END} />}
+          <Lamp feed={photos.length > 0 ? feeds.photos : feeds.places} signal="link" />
+          {railEnd}
         </>
       }
       bottom={

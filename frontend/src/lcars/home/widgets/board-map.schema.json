@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Board map",
+  "description": "A map with a numbered mark for each picture on the photo board of the same screen.",
+  "type": "object",
+  "required": [
+    "cards",
+    "home"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "cards": {
+      "const": "board",
+      "description": "The marks are the cards of the screen's photo board. There is nothing else it can mark."
+    },
+    "home": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed that says where we are: gps."
+    }
+  }
+}

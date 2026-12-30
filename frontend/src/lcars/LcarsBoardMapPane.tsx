@@ -50,6 +50,7 @@ import {
   Seg,
   standMarks,
   useLinks,
+  type FrameShade,
   type MarkDrawing,
   type MarkGround,
   type MarkSpot,
@@ -276,14 +277,19 @@ function spread(values: number[]): [number, number] {
 export function LcarsBoardMapPane({
   board,
   arm = "right",
+  shade = "c",
+  home: at = "gps",
 }: {
   board: BoardState;
   /** The arm is on the screen's outer side, the right. On the left it
    *  stands between the photos and the map (LcarsScreen, LCARS_FRAMES). */
   arm?: "left" | "right";
+  shade?: FrameShade;
+  /** The feed that says where the family is. */
+  home?: string;
 }) {
   const { photos, places, shown, place } = board;
-  const gps = useFeed<GpsData>("gps");
+  const gps = useFeed<GpsData>(at);
 
   // The whole area, whatever is on the board just now
   const home: [number, number] | null = gps?.latitude != null && gps?.longitude != null ? [gps.latitude, gps.longitude] : null;
@@ -308,7 +314,7 @@ export function LcarsBoardMapPane({
   return (
     <Frame
       arm={arm}
-      shade="c"
+      shade={shade}
       // Places, and a map of them, fetched over the network
       about="link"
       rows={rows}
@@ -321,11 +327,11 @@ export function LcarsBoardMapPane({
               <Caption>{place ?? "Awaiting places"}</Caption>
             </Seg>
             <Seg width="2.2vh" />
-            <Lamp feed="activities" signal="link" />
+            <Lamp feed={board.feeds.places} signal="link" />
           </>
         ) : (
           <>
-            <Lamp feed="activities" signal="link" />
+            <Lamp feed={board.feeds.places} signal="link" />
             <Seg width="2.2vh" />
             <Seg grow>
               <Caption>{place ?? "Awaiting places"}</Caption>

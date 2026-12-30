@@ -30,6 +30,9 @@
  *  - Any other dashboard, if the deployment brings a screen for it by the
  *    dashboard's name (deployment/<name>.lcars.tsx; deployment/README.md).
  *
+ * &home=described draws a dashboard's screen from a saved description of it
+ * instead (home/HomeScreen.tsx), where there is one.
+ *
  * The frames are composed here, not by the layout engine: each pane draws
  * its own frame, because the frame's arm is the pane's row labels.
  * Live data comes through the normal manifest poller, so point the dev
@@ -57,14 +60,17 @@ import {
 import { LcarsBoardMapPane } from "./LcarsBoardMapPane";
 import { LcarsBoardPane, useBoardState } from "./LcarsBoardPane";
 import { LcarsCameraWall } from "./LcarsCameraWall";
-import { LcarsEnvironmentPane, useEnvironmentDemand } from "./LcarsEnvironmentPane";
+import { ENVIRONMENT_DEMAND, LcarsEnvironmentPane } from "./LcarsEnvironmentPane";
 import { LcarsPhotoPane, ROWS as PHOTO_ROWS } from "./LcarsPhotoPane";
 import { LcarsPlanPane, usePlanDemand, usePlanRoomyRows } from "./LcarsPlanPane";
+import { HomeScreen } from "./home/HomeScreen";
+import { savedHome } from "./home/saved";
 import { LcarsScreen, useDisplayScale } from "./kit";
 import { LCARS_THEMES, askedFrames, type LcarsTheme } from "./kit";
 import { LcarsMapContext, type LcarsMap } from "./LiveMap";
 import { useTvCast } from "./TvCast";
 import { TvInputKeys } from "./TvInputKeys";
+import { usePartAlone } from "./usePartAlone";
 import { TrailerScreen, type TrailerScreenProps } from "./TrailerScreens";
 
 interface DashboardConfig {
@@ -98,12 +104,6 @@ const TRAVEL_STACK_ROWS = 13;
 /** Rows the plan has when it is given that whole column (its `View` key):
  *  as many as the column holds at that row height. */
 const TRAVEL_PLAN_OPEN_ROWS = rowsWithin(columnHeight(1), 3.77, 1);
-/** A touch is shown as taken before the plan opens, and an opened plan
- *  closes itself after this long without a touch: as a part opened on a
- *  made-up screen of the kit does. */
-const PLAN_OPENS_AFTER_MS = 250;
-const PLAN_CLOSES_AFTER_MS = 60_000;
-
 /** The map's share of the second display's height, under the plan: at 4K
  *  its frame is about as tall as it is wide (the column is 77.4vh of the
  *  scale wide: kit.tsx, the columns of "board"). */
@@ -129,7 +129,7 @@ function SecondDisplay({ theme, plan }: { theme: LcarsTheme; plan: boolean }) {
   // The plan's two clusters of rows (the park, the schedule): one break
   const [most, fewest] = BOARD_PLAN_M.map((m) => rowsWithin(planHeight, m, 1));
   const planRows = Math.max(fewest, Math.min(most, usePlanRoomyRows()));
-  const weatherRows = Math.min(most, useEnvironmentDemand().max);
+  const weatherRows = Math.min(most, ENVIRONMENT_DEMAND.max);
   // &frames=: back to back (the board's arm beside the column's), or every
   // arm on the left. Either way the column's arms stand between the photos
   // and the column, and the thin line there is not drawn
@@ -185,7 +185,7 @@ function Screen({ display, theme: set, showing }: { display: number; theme?: Lca
 
   // Travel: the weather and the plan share one column's rows by what each
   // needs now (the kit's allocateRows)
-  const [envRows, planRows] = allocateRows(TRAVEL_STACK_ROWS, [useEnvironmentDemand(), usePlanDemand()]);
+  const [envRows, planRows] = allocateRows(TRAVEL_STACK_ROWS, [ENVIRONMENT_DEMAND, usePlanDemand()]);
 
   // The TVs the second display is cast to: a key, and the list it opens
   const cast = useTvCast(PHOTO_ROWS);
@@ -193,33 +193,19 @@ function Screen({ display, theme: set, showing }: { display: number; theme?: Lca
   // Travel: a plan too full for its frame can be given the whole column
   // (its `View` key, lcars/LcarsPlanPane). `Close` puts the weather back,
   // and so does a minute without a touch
-  const [planOpen, setPlanOpen] = useState(false);
-  useEffect(() => {
-    if (!planOpen) return;
-    let timer = window.setTimeout(() => setPlanOpen(false), PLAN_CLOSES_AFTER_MS);
-    const touched = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setPlanOpen(false), PLAN_CLOSES_AFTER_MS);
-    };
-    window.addEventListener("pointerdown", touched);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("pointerdown", touched);
-    };
-  }, [planOpen]);
-  const planView = useMemo(
-    () => ({
-      open: planOpen,
-      onOpen: () => void window.setTimeout(() => setPlanOpen(true), PLAN_OPENS_AFTER_MS),
-      onClose: () => setPlanOpen(false),
-    }),
-    [planOpen],
-  );
+  const plan = usePartAlone();
+  const planOpen = plan.alone !== undefined;
+  const planView = useMemo(() => ({ open: planOpen, onOpen: () => plan.onOpen("plan"), onClose: plan.onClose }), [planOpen, plan.onOpen, plan.onClose]);
 
   // The screen follows the dashboard the server is; &dash= overrides it.
   // With no server in reach it is the Airstream's, on sample data.
   const dash = params.get("dash") ?? config?.dashboard ?? (waited ? "airstream" : null);
   if (!dash) return <LcarsScreen theme={theme}>{null}</LcarsScreen>;
+
+  // &home=described: the same screen from its saved description, where the
+  // deployment has one (home/HomeScreen). No box asks for it
+  const home = params.get("home") === "described" ? savedHome(dash, display) : undefined;
+  if (home) return <HomeScreen doc={home} theme={theme} display={display} />;
 
   const Own = OWN[dash];
   if (Own) return <Own theme={theme} display={display} />;

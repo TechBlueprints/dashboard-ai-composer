@@ -45,6 +45,7 @@ import {
   Frame,
   frameRows,
   Readout,
+  type FrameShade,
   type RowDemand,
   Seg,
   SIDE_ARM,
@@ -56,7 +57,7 @@ import { Lamp, type Tone } from "./kit";
 import { nowDate } from "./clock";
 import { RefreshSeg, ViewSeg } from "./kit";
 
-type Itinerary = ItineraryData & {
+export type Itinerary = ItineraryData & {
   total_days?: number;
   day: (NonNullable<ItineraryData["day"]> & { number?: number }) | null;
 };
@@ -118,7 +119,7 @@ function asOfText(checked: Date, now: Date): string {
 }
 
 /** The time, looked at again every 15 s. */
-function useNow(): Date {
+export function useNow(): Date {
   const [now, setNow] = useState(nowDate);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(nowDate()), 15_000);
@@ -138,9 +139,8 @@ const over = (item: AgendaItem, minute: number) => {
  *  rows each) and one booking that is over, to see where the day is.
  *  With nothing left to come it needs one row of schedule. It is urgent
  *  while a booking is within half an hour or needs something done. */
-export function usePlanDemand(): RowDemand {
-  const data = useFeed<Itinerary>("itinerary");
-  const minute = minuteOf(useNow());
+export function planDemand(data: Itinerary | null, now: Date): RowDemand {
+  const minute = minuteOf(now);
   const items = data?.day?.items ?? [];
   const ahead = items.filter((i) => !over(i, minute));
   const next = ahead.find((i) => span(i) != null);
@@ -156,14 +156,16 @@ export function usePlanDemand(): RowDemand {
   };
 }
 
+export const usePlanDemand = (): RowDemand => planDemand(useFeed<Itinerary>("itinerary"), useNow());
+
 /** The rows the plan uses when it has a column to itself (`roomy`): the
  *  park's two, and two for every booking not yet over. */
-export function usePlanRoomyRows(): number {
-  const data = useFeed<Itinerary>("itinerary");
-  const minute = minuteOf(useNow());
+export function planRoomyRows(data: Itinerary | null, now: Date): number {
+  const minute = minuteOf(now);
   const items = data?.day?.items ?? [];
   return PARK_ROWS + Math.max(1, items.reduce((sum, i) => sum + (over(i, minute) ? 1 : 2), 0));
 }
+export const usePlanRoomyRows = (): number => planRoomyRows(useFeed<Itinerary>("itinerary"), useNow());
 
 export function LcarsPlanPane({
   arm = "left",
@@ -174,10 +176,11 @@ export function LcarsPlanPane({
   view,
   railLead,
   railEnd,
+  feed = "itinerary",
 }: {
   /** Which side the frame's arm is on: the screen's outer side. */
   arm?: "left" | "right";
-  shade?: "a" | "b";
+  shade?: FrameShade;
   /** Rows of the whole frame: the park's (two, or one on a day too full
    *  for the frame), the rest schedule. */
   rows?: number;
@@ -193,8 +196,10 @@ export function LcarsPlanPane({
    *  screen's top rail: at the bar's start and at its end. */
   railLead?: ReactNode;
   railEnd?: ReactNode;
+  /** Where the plans are read from. */
+  feed?: string;
 }) {
-  const data = useFeed<Itinerary>("itinerary");
+  const data = useFeed<Itinerary>(feed);
   const now = useNow();
 
   const day = data?.day ?? null;
@@ -327,13 +332,13 @@ export function LcarsPlanPane({
               <Caption>{dayName}</Caption>
             </Seg>
             <Seg width="2.2vh" />
-            <Lamp feed="itinerary" signal="talk" />
+            <Lamp feed={feed} signal="talk" />
             {railEnd}
           </>
         ) : (
           <>
             {/* Plans come from a person: someone telling the dashboard */}
-            <Lamp feed="itinerary" signal="talk" />
+            <Lamp feed={feed} signal="talk" />
             <Seg width="2.2vh" />
             {railLead}
             <Seg grow fit={inRail}>
@@ -348,7 +353,7 @@ export function LcarsPlanPane({
           <Seg grow fit>
             {data?.trip_name && <Caption>{data.trip_name}</Caption>}
           </Seg>
-          {touch && <RefreshSeg feed="itinerary" />}
+          {touch && <RefreshSeg feed={feed} />}
           {viewKey && view && <ViewSeg open={view.open} onPress={view.open ? view.onClose : view.onOpen} />}
           {/* Always there: with the arm on the right this segment is the
               one that joins the corner, and a key must not */}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Day's plan",
+  "description": "Today's bookings against the hours, the next one marked, and how long until it.",
+  "type": "object",
+  "required": [
+    "reads"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the plan comes from: itinerary."
+    },
+    "roomy": {
+      "type": "boolean",
+      "description": "True on a display read from across a room: fewer, higher rows, and every booking on one of its own while they fit."
+    }
+  }
+}

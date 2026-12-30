@@ -1,0 +1,10 @@
+{
+  "about": "The room each of the dashboard's own LCARS widgets needs, in the terms of the kit's room.json: rows of the frame, or its height in units where it has no rows (high), and units of width beside the arm. A unit is 1vh of the screen as drawn. Measured by drawing each alone at many sizes with made-up data (scripts/lcars-home-room/measure.mjs), and held to the drawing in every theme (the same with --verify). The day's plan works its rows out itself, from what is left of the day (widgets.tsx).",
+  "widgets": {
+    "place-photo": { "rows": { "least": 6, "want": 15, "most": 15 }, "width": { "least": 76, "want": 90 } },
+    "photo-board": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 60, "want": 120 }, "width": { "least": 150, "want": 200 } },
+    "board-map": { "rows": { "least": 1, "want": 1, "most": 40 }, "high": { "least": 20, "want": 60 }, "width": { "least": 54, "want": 60 } },
+    "weather-days": { "rows": { "least": 5, "want": 5, "most": 9 }, "width": { "least": 56, "want": 57 } },
+    "day-plan": { "rows": { "least": 4, "want": 7, "most": 20 }, "width": { "least": 48, "want": 57 } }
+  }
+}

@@ -155,6 +155,20 @@ def test_a_deployments_page_files_are_laid_over_these_in_a_folder_of_their_own(h
     assert (stage / "node_modules").resolve() == (host.composer / "frontend/node_modules").resolve()
     assert (host.composer / "frontend/index.html").read_text() == "the composer's"
     assert lay() == ["install"]
+    # Home screens kept beside the layouts come where the page looks for them, and go again
+    homes, laid = host.deployment / "layouts/home", stage / "src/deployment/home"
+    homes.mkdir(parents=True)
+    (homes / "workshop.1.json").write_text("{}")
+    (homes / "notes.txt").write_text("not one")
+    lay()
+    assert [p.name for p in laid.iterdir()] == ["workshop.1.json"]
+    (homes / "workshop.1.json").unlink()
+    (homes / "workshop.2.json").write_text("{}")
+    lay()
+    assert [p.name for p in laid.iterdir()] == ["workshop.2.json"]
+    shutil.rmtree(homes)
+    lay()
+    assert not laid.exists()
     os.utime(lock)
     assert lay() == ["install", "install"]
 

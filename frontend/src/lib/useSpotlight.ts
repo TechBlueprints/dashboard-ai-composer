@@ -74,8 +74,9 @@ export interface Spotlight {
 
 export function useSpotlight(
   dwellSeconds: number = SPOTLIGHT_DWELL_SECONDS,
+  feed = "activities",
 ): Spotlight {
-  const data = useFeed<ActivitiesData>("activities");
+  const data = useFeed<ActivitiesData>(feed);
 
   const activities = useMemo(
     () =>
