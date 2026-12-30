@@ -164,6 +164,25 @@ several states with an LCARS screen, a state may have a file of its own,
 made-up data (`scripts/lcars-home-room/bench.tsx`), and `--verify` then holds the numbers in
 `room.json` to the drawing, in every theme.
 
+**A display read from across a room.** `"far": true` draws a first display as large as a second one
+is drawn, and with `"scale": "width"` by that and its shape.
+
+**Widgets a deployment brings.** A frame that only this deployment has, such as one about its own
+feeds, is registered in a file of the overlay, `src/deployment/<anything>.home.tsx`, which calls the
+kit's `ownWidget` for each. Its page, schema and `room.json` stay in the overlay too. For the bench
+the overlay has two files in `scripts/lcars-home-room/`: `<anything>.bench.tsx`, which exports a
+`bench` with made-up feeds (`Brought` in `bench.tsx`), and `<anything>.widgets.json`:
+
+```json
+{ "room": "../../src/<folder>/room.json",
+  "widgets": { "<name>": { "data": { "reads": "<feed>" }, "rows": [3, 5, 8] } } }
+```
+
+`measure.mjs` is then run in the staged folder, where both halves lie together.
+
+**Live video in a frame** (`camera-wall`). Give the frame `"holds": true`: it is then never taken off
+the page for another frame, which would stop the video and start it again from nothing.
+
 **Before a description takes the place of a screen in code**, draw both on the same feeds at the
 display's true size and compare the pictures dot by dot.
 
