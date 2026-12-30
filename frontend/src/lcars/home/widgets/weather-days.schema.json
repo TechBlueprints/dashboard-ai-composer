@@ -16,6 +16,11 @@
     "place": {
       "type": "string",
       "description": "The wider place the weather is for, in the frame's bar. A pointer as a rule: {here.wider}."
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The most rows it draws. Its frame may have more: the rows are then higher, for its large lines."
     }
   }
 }

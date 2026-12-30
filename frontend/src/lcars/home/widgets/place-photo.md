@@ -36,3 +36,4 @@ Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).
 - Give it `holds`: it is what a person may have a hand on.
 - `tv` puts the keys of the second display in its bottom bar, and the list of screens that can be sent to
   over the picture's foot while it is open.
+- `key` puts a key for another of the layout's states there instead.

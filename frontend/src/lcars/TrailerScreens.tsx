@@ -19,7 +19,7 @@
  * is as wide as the wide one is high, and its letters are then as large.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   columnHeight,
   KeySeg,
@@ -72,49 +72,6 @@ function useShape(): { portrait: boolean; ratio: number } {
   return shape;
 }
 
-/** Whether a bar has too little room: it runs over its end, or the words of
- *  one of its blocks stand out of the block, to either side. */
-function overfull(bar: HTMLElement): boolean {
-  if (bar.scrollWidth > bar.clientWidth) return true;
-  return [...bar.querySelectorAll<HTMLElement>(".lc-seg .lc-cap")].some((cap) => {
-    const block = cap.closest(".lc-seg")!.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(cap);
-    const words = range.getBoundingClientRect();
-    return words.width > 0 && (words.left < block.left || words.right > block.right);
-  });
-}
-
-/** A screen's title, which may come from data (a camp's name): drawn smaller where
- *  its bar has too little room for all of it and for the words beside it,
- *  never cut. */
-function FitTitle({ children }: { children: string }) {
-  const words = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = words.current;
-    const bar = el?.closest<HTMLElement>(".lc-bar");
-    if (!el || !bar) return;
-    const fit = () => {
-      el.style.fontSize = "";
-      for (let share = 0.96; overfull(bar) && share > 0.4; share -= 0.04) el.style.fontSize = `${share}em`;
-    };
-    fit();
-    void document.fonts.ready.then(fit);
-    const seen = new ResizeObserver(fit);
-    seen.observe(bar);
-    // And the title's block: another theme, set while the screen stands,
-    // changes the title's size and not the bar's
-    const block = el.closest(".lc-rail-title");
-    if (block) seen.observe(block);
-    return () => seen.disconnect();
-  }, [children]);
-  return (
-    <RailTitle>
-      <span ref={words}>{children}</span>
-    </RailTitle>
-  );
-}
-
 export interface TrailerScreenProps {
   /** The dashboard's name ([dashboard] name), which heads the screens of the trailer itself. */
   name: string;
@@ -154,7 +111,7 @@ export function TrailerScreen({ name, theme, state, turns, onShow }: TrailerScre
 
   let screen: ReactNode;
   if (asked === "driving") {
-    const title = lead(<FitTitle>{UNDER_WAY}</FitTitle>);
+    const title = lead(<RailTitle fit>{UNDER_WAY}</RailTitle>);
     if (portrait) {
       const heights = heightsOf([{ n: 5, k: 1 }, { n: 6, k: 0 }, STORES_FLAT, WEATHER], scale);
       screen = (
@@ -185,7 +142,7 @@ export function TrailerScreen({ name, theme, state, turns, onShow }: TrailerScre
       <LcarsPhotoPane
         arm={arm}
         rows={portrait ? 12 : undefined}
-        railLead={lead(<FitTitle>{stop ?? "Nearby"}</FitTitle>)}
+        railLead={lead(<RailTitle fit>{stop ?? "Nearby"}</RailTitle>)}
         railEnd={portrait ? clock : undefined}
         foot={key("overview", title)}
       />
@@ -212,7 +169,7 @@ export function TrailerScreen({ name, theme, state, turns, onShow }: TrailerScre
   } else if (portrait) {
     screen = (
       <LcarsStack heights={heightsOf([{ n: 8, k: 0 }, DISTRIBUTION_ROWS, WEATHER], scale)}>
-        <LcarsStoresPane arm="left" shade="a" rows={8} railLead={lead(<FitTitle>{title}</FitTitle>)} railEnd={clock} foot={key("nearby", "Nearby")} />
+        <LcarsStoresPane arm="left" shade="a" rows={8} railLead={lead(<RailTitle fit>{title}</RailTitle>)} railEnd={clock} foot={key("nearby", "Nearby")} />
         <LcarsDistributionPane arm="left" shade="b" />
         {weather(WEATHER_ROWS, "a")}
       </LcarsStack>
@@ -224,7 +181,7 @@ export function TrailerScreen({ name, theme, state, turns, onShow }: TrailerScre
           railLead={
             <>
               <Seg width="5vh" />
-              <FitTitle>{title}</FitTitle>
+              <RailTitle fit>{title}</RailTitle>
             </>
           }
           foot={key("nearby", "Nearby")}

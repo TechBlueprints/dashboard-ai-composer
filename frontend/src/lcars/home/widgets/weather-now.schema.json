@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The weather, a row a reading",
+  "description": "The weather now, a reading a row, over the days ahead, in a tall frame.",
+  "type": "object",
+  "required": [
+    "reads"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the weather comes from: weather."
+    }
+  }
+}

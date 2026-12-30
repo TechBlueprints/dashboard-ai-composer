@@ -38,6 +38,7 @@ import {
   Dots,
   FitLine,
   Frame,
+  type FrameShade,
   frameRows,
   GaugeBand,
   type GaugeSpec,
@@ -240,171 +241,194 @@ export function distributionOf(data: VictronData, card: FeedCard | null): { stat
   return { status, flow, thermal };
 }
 
-export function LcarsPowerPane({
-  railLead,
-  foot,
-}: {
+interface Half {
   railLead?: ReactNode;
-  /** A key in the first frame's bottom bar. */
-  foot?: ReactNode;
-}) {
-  const { data, card, sample } = useLcarsFeed<VictronData>("victron");
-  const gone = !!useOldData("victron")?.gone;
-  // What says nothing of now is drawn dark, whatever it read
-  const drawn = (tone: Tone): Tone => (gone ? "idle" : tone);
+  railEnd?: ReactNode;
+  shade?: FrameShade;
+  /** Where the readings are read from. */
+  feed?: string;
+}
 
-  const resourcesTop = (
+/** What both halves draw, and the rows they share. `drawn`: what says nothing
+ *  of now is drawn dark, whatever it read. */
+function usePair(feed: string) {
+  const { data, card, sample } = useLcarsFeed<VictronData>(feed);
+  const gone = !!useOldData(feed)?.gone;
+  const drawn = (tone: Tone): Tone => (gone ? "idle" : tone);
+  if (!data) return { data, card, sample, gone, drawn, rows: frameRows([16]) };
+  const readings = distributionOf(data, card);
+  return { data, card, sample, gone, drawn, readings, rows: frameRows([readings.status.length, readings.flow.length, readings.thermal.length]) };
+}
+
+/** The first half: the stores as gauges. Its arm names the rows of the second,
+ *  which stands to the right of it, back to back. */
+export function LcarsPairStores({ railLead, railEnd, shade = "a", feed = "victron", foot }: Half & { /** A key in the bottom bar. */ foot?: ReactNode }) {
+  const { data, card, sample, gone, drawn, readings, rows } = usePair(feed);
+  const top = (
     <>
       {railLead}
       <Seg grow>
         <Caption>Resources</Caption>
       </Seg>
+      {railEnd}
     </>
   );
-  const distributionTop = (
+  if (!readings) {
+    return (
+      <Frame arm="right" shade={shade} about="talk" rows={rows} armWidth={LABEL_W} top={top} bottom={[<KeyStrip key="strip" />, <Fragment key="foot">{foot}</Fragment>, <Seg key="rest" grow />]}>
+        <ArmBlock row={rows.at(0)} kind="label" state="idle">
+          Bank
+        </ArmBlock>
+      </Frame>
+    );
+  }
+  const { status, flow, thermal } = readings;
+  // The gauge bands share the row clusters' edges.
+  const split = thermal.length ? status.length + flow.length : Math.ceil(rows.n / 2);
+  const stores = storeClusters(data, card, gone);
+  return (
+    <Frame
+      arm="right"
+      shade={shade}
+      // Everything here is the trailer's own telemetry
+      about="talk"
+      rows={rows}
+      armWidth={LABEL_W}
+      top={top}
+      bottom={
+        <>
+          <KeyStrip />
+          {foot}
+          <Seg grow>
+            {sample && <Caption>Sample data</Caption>}
+            <Stale feed={feed} />
+          </Seg>
+        </>
+      }
+    >
+      <GaugeBand row={rows.span(0, split - 1)} clusters={[stores.battery]} />
+      <GaugeBand row={rows.span(split, rows.n - 1)} clusters={[stores.propane, stores.water]} />
+      {[...status, ...flow, ...thermal].map((r: { label: string; tone: Tone; signal?: Signal; lit?: boolean | number }, i) => (
+        <ArmBlock key={r.label} row={rows.at(i)} kind="label" state={drawn(r.tone)} about={r.signal} lit={!gone && r.lit}>
+          {r.label}
+        </ArmBlock>
+      ))}
+    </Frame>
+  );
+}
+
+/** The second half: each row's figure in the arm, and its words or bar beside it. */
+export function LcarsPairReadings({ railLead, railEnd, shade = "b", feed = "victron" }: Half) {
+  const { data, gone, drawn, readings, rows } = usePair(feed);
+  const top = (
     <>
+      {railLead}
       <Seg grow>
         <Caption>Power distribution</Caption>
       </Seg>
       <Seg width="2.2vh" />
       {/* The trailer talking to the dashboard */}
-      <Lamp feed="victron" signal="talk" width="6vh" />
+      <Lamp feed={feed} signal="talk" width="6vh" />
+      {railEnd}
     </>
   );
 
-  if (!data) {
-    const rows = frameRows([16]);
+  if (!readings) {
     return (
-      <>
-        <Frame arm="right" shade="a" about="talk" rows={rows} armWidth={LABEL_W} top={resourcesTop} bottom={[<KeyStrip key="strip" />, <Fragment key="foot">{foot}</Fragment>, <Seg key="rest" grow />]}>
-          <ArmBlock row={rows.at(0)} kind="label" state="idle">
-            Bank
-          </ArmBlock>
-        </Frame>
-        <Frame arm="left" shade="b" about="talk" rows={rows} armWidth={VALUE_W} top={distributionTop} bottom={<Seg grow />}>
-          <div className="lc-b lc-panel lc-rowgrid" style={{ gridRow: rows.span(0, 0) }}>
-            <StatusLine state="idle">{NO_POWER_YET}</StatusLine>
-          </div>
-        </Frame>
-      </>
+      <Frame arm="left" shade={shade} about="talk" rows={rows} armWidth={VALUE_W} top={top} bottom={<Seg grow />}>
+        <div className="lc-b lc-panel lc-rowgrid" style={{ gridRow: rows.span(0, 0) }}>
+          <StatusLine state="idle">{NO_POWER_YET}</StatusLine>
+        </div>
+      </Frame>
     );
   }
-
-  const { status, flow, thermal } = distributionOf(data, card);
-
-  const rows = frameRows([status.length, flow.length, thermal.length]);
+  const { status, flow, thermal } = readings;
   const flow0 = status.length;
   const thermal0 = flow0 + flow.length;
-  // The gauge bands share the row clusters' edges.
-  const split = thermal.length ? thermal0 : Math.ceil(rows.n / 2);
-
-  const stores = storeClusters(data, card, gone);
-
   return (
-    <>
-      <Frame
-        arm="right"
-        shade="a"
-        // Everything here is the trailer's own telemetry
-        about="talk"
-        rows={rows}
-        armWidth={LABEL_W}
-        top={resourcesTop}
-        bottom={
-          <>
-            <KeyStrip />
-            {foot}
-            <Seg grow>
-              {sample && <Caption>Sample data</Caption>}
-              <Stale feed="victron" />
-            </Seg>
-          </>
-        }
-      >
-        <GaugeBand row={rows.span(0, split - 1)} clusters={[stores.battery]} />
-        <GaugeBand row={rows.span(split, rows.n - 1)} clusters={[stores.propane, stores.water]} />
-        {[...status, ...flow, ...thermal].map((r: { label: string; tone: Tone; signal?: Signal; lit?: boolean | number }, i) => (
-          <ArmBlock key={r.label} row={rows.at(i)} kind="label" state={drawn(r.tone)} about={r.signal} lit={!gone && r.lit}>
-            {r.label}
-          </ArmBlock>
-        ))}
-      </Frame>
-
-      <Frame
-        arm="left"
-        shade="b"
-        about="talk"
-        rows={rows}
-        armWidth={VALUE_W}
-        top={distributionTop}
-        bottom={
-          <>
-            <Seg grow>
-              <Caption>DC-DC</Caption>
-              <Dots on={chargers(data, gone)} />
-            </Seg>
-            <Seg width="6vh" />
-          </>
-        }
-      >
-        {status.map(
-          (r, i) =>
-            r.value != null && (
-              <ArmBlock key={r.label} row={rows.at(i)} kind="value" state={drawn(r.tone)} shade={0} about={r.signal} lit={!gone && r.lit}>
-                {r.value}
-              </ArmBlock>
-            ),
-        )}
-        <div className="lc-b lc-panel lc-rowgrid" style={{ gridRow: rows.span(0, flow0 - 1) }}>
-          {status.map((r) => (
-            // One row each, so a long reading is drawn smaller, not cut. The key
-            // is the reading's shape: a new figure of the same length keeps the
-            // size, a shorter one starts from the usual size again.
-            <FitLine key={`${r.label} ${r.line.replace(/\d/g, "0")}`} state={drawn(r.tone)}>
-              {r.line}
-            </FitLine>
-          ))}
-        </div>
-
-        {flow.map((r, i) => [
-          r.tone !== "idle" && (
-            <ArmBlock key={`${r.label}-v`} row={rows.at(flow0 + i)} kind="value" state={drawn(r.tone)} shade={1} about={r.signal} lit={!gone && r.lit}>
-              {watts(r.w)}
+    <Frame
+      arm="left"
+      shade={shade}
+      about="talk"
+      rows={rows}
+      armWidth={VALUE_W}
+      top={top}
+      bottom={
+        <>
+          <Seg grow>
+            <Caption>DC-DC</Caption>
+            <Dots on={chargers(data, gone)} />
+          </Seg>
+          <Seg width="6vh" />
+        </>
+      }
+    >
+      {status.map(
+        (r, i) =>
+          r.value != null && (
+            <ArmBlock key={r.label} row={rows.at(i)} kind="value" state={drawn(r.tone)} shade={0} about={r.signal} lit={!gone && r.lit}>
+              {r.value}
             </ArmBlock>
           ),
-          <BarGauge
-            key={r.label}
-            row={rows.at(flow0 + i)}
-            pct={(Math.abs(r.w) / r.max) * 100}
-            state={drawn(r.tone)}
-            end={scaleEnd(r.max)}
-          />,
-        ])}
+      )}
+      <div className="lc-b lc-panel lc-rowgrid" style={{ gridRow: rows.span(0, flow0 - 1) }}>
+        {status.map((r) => (
+          // One row each, so a long reading is drawn smaller, not cut. The key
+          // is the reading's shape: a new figure of the same length keeps the
+          // size, a shorter one starts from the usual size again.
+          <FitLine key={`${r.label} ${r.line.replace(/\d/g, "0")}`} state={drawn(r.tone)}>
+            {r.line}
+          </FitLine>
+        ))}
+      </div>
 
-        {thermal.map((r, i) => [
-          <ArmBlock key={`${r.label}-v`} row={rows.at(thermal0 + i)} kind="value" state={drawn(r.tone)} shade={2}>
-            {r.f}°
-          </ArmBlock>,
-          <BarGauge
-            key={r.label}
-            row={rows.at(thermal0 + i)}
-            pct={(r.f / TEMP_MAX) * 100}
-            state={drawn(r.tone)}
-            ticks={12}
-            mark={TEMP_FREEZING}
-          />,
-        ])}
-        {thermal.length > 0 && (
-          <div className="lc-b lc-hbar-labels" style={{ gridRow: rows.tail }}>
-            <span>
-              {TEMP_MARKS.map((v) => (
-                <span key={v}>{v}</span>
-              ))}
-            </span>
-            <span>°F</span>
-          </div>
-        )}
-      </Frame>
+      {flow.map((r, i) => [
+        r.tone !== "idle" && (
+          <ArmBlock key={`${r.label}-v`} row={rows.at(flow0 + i)} kind="value" state={drawn(r.tone)} shade={1} about={r.signal} lit={!gone && r.lit}>
+            {watts(r.w)}
+          </ArmBlock>
+        ),
+        <BarGauge
+          key={r.label}
+          row={rows.at(flow0 + i)}
+          pct={(Math.abs(r.w) / r.max) * 100}
+          state={drawn(r.tone)}
+          end={scaleEnd(r.max)}
+        />,
+      ])}
+
+      {thermal.map((r, i) => [
+        <ArmBlock key={`${r.label}-v`} row={rows.at(thermal0 + i)} kind="value" state={drawn(r.tone)} shade={2}>
+          {r.f}°
+        </ArmBlock>,
+        <BarGauge
+          key={r.label}
+          row={rows.at(thermal0 + i)}
+          pct={(r.f / TEMP_MAX) * 100}
+          state={drawn(r.tone)}
+          ticks={12}
+          mark={TEMP_FREEZING}
+        />,
+      ])}
+      {thermal.length > 0 && (
+        <div className="lc-b lc-hbar-labels" style={{ gridRow: rows.tail }}>
+          <span>
+            {TEMP_MARKS.map((v) => (
+              <span key={v}>{v}</span>
+            ))}
+          </span>
+          <span>°F</span>
+        </div>
+      )}
+    </Frame>
+  );
+}
+
+export function LcarsPowerPane({ railLead, foot }: Pick<Half, "railLead"> & { foot?: ReactNode }) {
+  return (
+    <>
+      <LcarsPairStores railLead={railLead} foot={foot} />
+      <LcarsPairReadings />
     </>
   );
 }

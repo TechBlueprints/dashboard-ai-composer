@@ -16,6 +16,27 @@
     "tv": {
       "type": "boolean",
       "description": "True where a second display can be sent the dashboard: its keys stand in the bottom bar. Leave it out elsewhere."
+    },
+    "key": {
+      "type": "object",
+      "required": [
+        "shows",
+        "words"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The layout's state it shows."
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the key says."
+        }
+      },
+      "description": "A key in the bottom bar that shows another of the layout's states. Drawn only while the two take turns."
     }
   }
 }

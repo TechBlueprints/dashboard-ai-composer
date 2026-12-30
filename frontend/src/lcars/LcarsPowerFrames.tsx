@@ -44,6 +44,8 @@ interface Standing {
   /** Pieces of the top bar: a title at its start, the clock at its end. */
   railLead?: ReactNode;
   railEnd?: ReactNode;
+  /** Where the readings are read from. */
+  feed?: string;
 }
 
 /** A row whose name is on the arm: its figure in a block, then a bar or words. */
@@ -75,14 +77,15 @@ export function LcarsStoresPane({
   railEnd,
   rows: n,
   foot,
+  feed = "victron",
 }: Standing & {
   /** Given, the stores are upright gauges in this many rows. */
   rows?: number;
   /** A key in the bottom bar. */
   foot?: ReactNode;
 }) {
-  const { data, card, sample } = useLcarsFeed<VictronData>("victron");
-  const gone = !!useOldData("victron")?.gone;
+  const { data, card, sample } = useLcarsFeed<VictronData>(feed);
+  const gone = !!useOldData(feed)?.gone;
   const stores = data && storeClusters(data, card, gone);
   const bank = data && bankOf(data, card);
   // Lying down, a store's row says which of the propane it is: no header does
@@ -93,7 +96,7 @@ export function LcarsStoresPane({
   const said = (
     <Seg key="said" grow>
       {sample && <Caption>Sample data</Caption>}
-      <Stale feed="victron" />
+      <Stale feed={feed} />
     </Seg>
   );
   let from = 1;
@@ -107,11 +110,11 @@ export function LcarsStoresPane({
       top={
         <>
           {railLead}
-          {arm === "right" && <Lamp feed="victron" signal="talk" />}
+          {arm === "right" && <Lamp feed={feed} signal="talk" />}
           <Seg grow>
             <Caption>Resources</Caption>
           </Seg>
-          {arm === "left" && <Lamp feed="victron" signal="talk" />}
+          {arm === "left" && <Lamp feed={feed} signal="talk" />}
           {railEnd}
         </>
       }
@@ -169,9 +172,9 @@ export function LcarsStoresPane({
  *  or from here up to a full one. */
 const limitOf = ({ range }: GaugeSpec) => range && { at: range.from > 0 ? range.from : range.to, state: "crisis" as const };
 
-export function LcarsDistributionPane({ arm = "left", shade = "a", railLead, railEnd }: Standing) {
-  const { data, card } = useLcarsFeed<VictronData>("victron");
-  const gone = !!useOldData("victron")?.gone;
+export function LcarsDistributionPane({ arm = "left", shade = "a", railLead, railEnd, feed = "victron" }: Standing) {
+  const { data, card } = useLcarsFeed<VictronData>(feed);
+  const gone = !!useOldData(feed)?.gone;
   const drawn = (tone: Tone): Tone => (gone ? "idle" : tone);
   const { status, flow, thermal } = data ? distributionOf(data, card) : { status: [], flow: [], thermal: [] };
   const rows = frameRows(data ? [status.length, flow.length, thermal.length] : [DISTRIBUTION_ROWS.n]);
@@ -186,11 +189,11 @@ export function LcarsDistributionPane({ arm = "left", shade = "a", railLead, rai
       top={
         <>
           {railLead}
-          {arm === "right" && <Lamp feed="victron" signal="talk" />}
+          {arm === "right" && <Lamp feed={feed} signal="talk" />}
           <Seg grow>
             <Caption>Power distribution</Caption>
           </Seg>
-          {arm === "left" && <Lamp feed="victron" signal="talk" />}
+          {arm === "left" && <Lamp feed={feed} signal="talk" />}
           {railEnd}
         </>
       }

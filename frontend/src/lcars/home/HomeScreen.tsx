@@ -17,7 +17,7 @@ import { kitTheme, useAudit, useDisplayScale, type LcarsTheme } from "../kit";
 import { useNow } from "../LcarsPlanPane";
 import { usePartAlone } from "../usePartAlone";
 import type { HomeDoc } from "./saved";
-import { SharedBoard } from "./widgets";
+import { HomeSettings, SharedBoard, type HomeSetting } from "./widgets";
 
 /** A frame that cannot draw what it was given says so in its own place. */
 class Guard extends Component<{ name: string; children: ReactNode }, { why: string | null }> {
@@ -47,12 +47,16 @@ function useWindow(): [number, number] {
   return size;
 }
 
-/** The feeds a description points at: each by its name, and `here`, where
- *  the dashboard is as a title and the place round it say it. */
-function feedsNow(): Record<string, unknown> {
+/** The feeds a description points at: each by its name, and `here`: where
+ *  the dashboard is, as a title and the place round it say it, the name of
+ *  the place it stopped at, and its own name. */
+function feedsNow(dashboard: string): Record<string, unknown> {
   const config = (feedStore.get("config")?.data ?? {}) as { location_name?: string; location_sub?: string };
+  const stop = (feedStore.get("nearby-place")?.data as { place?: { name?: string } } | undefined)?.place?.name;
   const here = {
     title: config.location_sub || config.location_name || "Travel",
+    name: dashboard.charAt(0).toUpperCase() + dashboard.slice(1).replace(/-/g, " "),
+    stop: stop ?? "Nearby",
     wider: (config.location_sub && config.location_name) || "",
   };
   return new Proxy({ here } as Record<string, unknown>, {
@@ -63,27 +67,29 @@ function feedsNow(): Record<string, unknown> {
 
 const usesOf = (set: SetScreen): WidgetUse[] => set.columns.flatMap((c) => c.frames.flatMap((f) => f.widgets));
 
-export function HomeScreen({ doc, theme, display }: { doc: HomeDoc; theme: LcarsTheme; display: number }) {
+export function HomeScreen({ doc, dashboard, theme, display, turns, onShow }: { doc: HomeDoc; dashboard: string; theme: LcarsTheme } & Omit<HomeSetting, "scale">) {
   useAudit(theme);
   const changed = useFeedsChanged();
   const now = useNow();
   const [w, h] = useWindow();
   const far = useDisplayScale();
-  const scale = doc.scale ?? (display > 1 ? far : 1);
+  const scale = doc.scale === "width" ? w / h : (doc.scale ?? (display > 1 ? far : 1));
   const size = useMemo(() => sizeOf(w, h, scale), [w, h, scale]);
   // A part shown alone, where the display is touched
   const { alone, onOpen, onClose } = usePartAlone();
   const touch = doc.touch === true && display === 1;
   const screen = useMemo(
-    () => setOut(follow(doc.set, feedsNow()), size, { alone }),
+    () => setOut(follow(doc.set, feedsNow(dashboard)), size, { alone }),
     // The feeds and the time are read as it is worked out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, size, alone, changed, now],
+    [doc, dashboard, size, alone, changed, now],
   );
+  const setting = useMemo<HomeSetting>(() => ({ display, scale, turns, onShow }), [display, scale, turns, onShow]);
+  const cols = display > 1 ? "board" : doc.set.columns.length === 1 ? "whole" : "travel";
   const drawn = (
     // Takes no room: it names the screen for the dashboard's own styles
     // (own.css), those of a display across a room among them
-    <div className={`dash-lcars cols-${display > 1 ? "board" : "travel"} frames-spine`} style={{ display: "contents" }}>
+    <div className={`dash-lcars cols-${cols} frames-spine`} style={{ display: "contents" }}>
       <ComposedScreen
         screen={screen}
         theme={kitTheme(theme)}
@@ -99,5 +105,9 @@ export function HomeScreen({ doc, theme, display }: { doc: HomeDoc; theme: Lcars
   );
   // The board and its map show the same cards
   const board = usesOf(doc.set).find((use) => use.widget === "photo-board")?.data;
-  return board ? <SharedBoard feeds={{ photos: String(board.photos), places: String(board.places) }}>{drawn}</SharedBoard> : drawn;
+  return (
+    <HomeSettings value={setting}>
+      {board ? <SharedBoard feeds={{ photos: String(board.photos), places: String(board.places) }}>{drawn}</SharedBoard> : drawn}
+    </HomeSettings>
+  );
 }

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The ways out",
+  "description": "The router's links and the way home, each with a lamp and what the router says of it.",
+  "type": "object",
+  "required": [
+    "reads",
+    "model"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the links come from: peplink."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed that says whether the house's own model answers: llm-status."
+    },
+    "columns": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many columns the list may take in a wide frame. Left out: one."
+    }
+  }
+}

@@ -25,11 +25,19 @@ const DATA = {
   "board-map": { cards: "board", home: "gps" },
   "weather-days": { reads: "weather" },
   "day-plan": { reads: "itinerary" },
+  "weather-now": { reads: "weather" },
+  "motion-speed": { position: "gps", motion: "motion", stop: "nearby-place" },
+  "here-map": { position: "gps", places: "activities" },
+  "network-links": { reads: "peplink", model: "llm-status" },
+  "power-stores": { reads: "victron", upright: true },
+  "power-distribution": { reads: "victron" },
+  "power-pair-stores": { reads: "victron" },
+  "power-pair-readings": { reads: "victron" },
 };
 /** Rows each is drawn at, and how high one is there. */
-const ROWS = { "place-photo": [4, 5, 6, 8, 15], "photo-board": [1], "board-map": [1], "weather-days": [3, 4, 5, 7, 9], "day-plan": [3, 4, 6, 8, 12, 16] };
+const ROWS = { "place-photo": [4, 5, 6, 8, 15], "photo-board": [1], "board-map": [1], "weather-days": [3, 4, 5, 7, 9], "day-plan": [3, 4, 6, 8, 12, 16], "motion-speed": [3, 4, 5, 6, 9], "network-links": [3, 5, 6, 7, 9], "power-stores": [4, 5, 6, 7, 8, 12], "power-distribution": [16] };
 /** A whole frame of one row is as high as that row: these heights for it. */
-const HIGH = { "photo-board": [30, 45, 60, 90, 180], "board-map": [8, 12, 20, 40, 60] };
+const HIGH = { "photo-board": [30, 45, 60, 90, 180], "board-map": [8, 12, 20, 40, 60], "here-map": [8, 12, 20, 40], "weather-now": [50, 60, 70, 80], "power-pair-stores": [50, 60, 70, 80], "power-pair-readings": [50, 60, 70, 80] };
 const WIDTHS = [24, 28, 32, 36, 40, 44, 48, 54, 60, 68, 76, 86, 100, 120, 135, 150, 170, 200, 240];
 const THEMES = ["ziggy", "picard", "amber", "ice", "violet"];
 const widgets = opt("widgets")?.split(",") ?? Object.keys(DATA);

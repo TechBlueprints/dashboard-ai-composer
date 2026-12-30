@@ -46,7 +46,12 @@ function feeds(long: boolean) {
     activities: { location_name: long ? "Lantern Hill and the Lower Weirs" : "Lantern Hill", activities: Array.from({ length: 14 }, (_, i) => place(i)) },
     "area-photos": { location_name: long ? "Lantern Hill and the Lower Weirs" : "Lantern Hill", photos: Array.from({ length: 24 }, (_, i) => ({ ...place(i + 20), category: "memory", is_memory: true })) },
     "tv-input": { connected: true, current: "elsewhere", confirmed: true },
-    gps: { latitude: 10, longitude: 20 },
+    gps: { latitude: 10.25, longitude: 20, speed_mph: long ? 188 : 7, source: long ? "ip-geolocation" : "manual" },
+    motion: { speed_mph: 7 },
+    "nearby-place": { place: { name: names[0] }, lat: 11, lon: 20 },
+    peplink: router(long),
+    "llm-status": { state: long ? "unreachable" : "ok" },
+    victron: power(long),
     weather: {
       location_name: "Lantern Hill",
       current_conditions: { air_temperature: long ? -23 : 18, feels_like: long ? -31 : 17, conditions: day(0).conditions, icon: day(0).icon, relative_humidity: 100, uv: 11, wind_avg: long ? 14 : 3, wind_gust: long ? 27 : 5, wind_direction_cardinal: "WNW", sea_level_pressure: 1016, pressure_trend: long ? "falling" : "steady", dew_point: long ? -26 : 9 },
@@ -59,9 +64,35 @@ function feeds(long: boolean) {
   };
 }
 
+/** A trailer's readings: with every one there is and the longest words, or few and small. */
+function power(long: boolean) {
+  const pick = <T,>(all: T[], few: number) => all.slice(0, long ? all.length : few);
+  return {
+    batteries: pick(["Battery Fore", "Battery Aft", "Battery Mid", "Battery Spare"], 2).map((name) => ({ name, soc: long ? 100 : 64, voltage: long ? 13.88 : 13.2 })),
+    battery_aggregate: { soc: 64, current: long ? -188.8 : 4.4 },
+    tanks: pick([["Propane Left", "LPG"], ["Fresh Water", "Fresh water"], ["Wash Water", "Waste water"], ["Propane Right", "LPG"], ["Propane Spare", "LPG"], ["Toilet Water", "Black water (sewage)"]], 3).map(([name, type]) => ({ name, type, level: long ? 100 : 50 })),
+    temperatures: ["Cabin", "Bedroom", "Outdoor", "Fridge", "Freezer", "Electrical", "Tech", "AC Rear"].map((name) => ({ name, temperature: long ? 43 : 12 })),
+    multiplus: { ac_in_l1: long ? 5888 : 0, ac_out_l1: long ? 5888 : 90, dc_power: long ? 2888 : -90, charge_state: long ? "Absorption" : "Inverting", current_limit: 50, on_shore: long },
+    solar: [{ name: "Roof", power: long ? 1188 : 40, max_watts: 1200 }],
+    dcdc: pick(["One", "Two", "Three"], 1).map((name) => ({ name, state: "On" })),
+    dc_system: long ? 1888 : 60,
+    alternator: { output_power: long ? 1188 : 0 },
+  };
+}
+/** A router's links: as many as fill a list, or two. */
+function router(long: boolean) {
+  const link = (name: string, statusLed: string, message: string, level?: number) => ({ name, enable: true, statusLed, message, ...(level == null ? {} : { type: "cellular", cellular: { signalLevel: level } }) });
+  const wan = [link("Dish", "green", "Connected"), link("Cellular 1", "yellow", "Standby", 4), ...(long ? [link("Cellular 2", "yellow", "Standby", 2), link("Wi-Fi WAN on 5 GHz", "red", "No Available Network")] : [])];
+  return { wan: { ...Object.fromEntries(wan.map((w, i) => [i + 1, w])), order: wan.map((_, i) => i + 1) }, speedfusion: { status: long ? "CREATING_TUNNEL" : "CONNECTED", name: "Home" }, clients: long ? 118 : 3 };
+}
+
 /** The empty frame's width, the screen's edge and the gap between two frames, in units. */
 const [BESIDE, PAD, GAP] = [10, 1.2, 2.2];
 ownWidget("bench-beside", { frame: () => null, room: { rows: { least: 1, want: 1, most: 1 }, width: { least: 1, want: 1 } } });
+
+/** What may stand in the first column with the screen's title, and what may have the clock. */
+const LEADS = ["place-photo", "photo-board", "power-stores", "power-pair-stores"];
+const CLOCKED = ["photo-board", "weather-days", "weather-now", "here-map", "power-stores", "motion-speed"];
 
 type Case = { widget: string; data: Record<string, unknown>; rows: number; w: number; m: number; theme: LcarsTheme; long: boolean };
 let show: (c: Case) => void = () => {};
@@ -70,12 +101,11 @@ function Bench() {
   useEffect(() => void (show = set), []);
   if (!c) return null;
   const size = sizeOf(c);
-  // As it stands on a home screen, with an empty frame beside it: the pictures have the first
-  // column and the title, and the board and the weather the clock
+  // As it stands on a home screen, with an empty frame beside it
   const column = (id: string, widget: string, units: number) => ({ width: units, track: `${units}vh`, frames: [{ id, title: "", about: "load" as const, bands: [{ rows: c.rows, widgets: [{ widget, data: c.data }] }] }] });
   const columns = [column("bench", c.widget, size.w - 2 * PAD - GAP - BESIDE), column("beside", "bench-beside", BESIDE)];
-  const leads = c.widget === "place-photo" || c.widget === "photo-board";
-  const screen: Screen = { title: "Lantern Hill", clock: c.widget === "photo-board" || c.widget === "weather-days" ? "bench" : "beside", columns: leads ? columns : columns.reverse() };
+  const leads = LEADS.includes(c.widget);
+  const screen: Screen = { title: "Lantern Hill", clock: CLOCKED.includes(c.widget) ? "bench" : "beside", columns: leads ? columns : columns.reverse() };
   return (
     <div key={JSON.stringify(c)} className="dash-lcars cols-travel frames-spine" style={{ display: "contents" }}>
       <SharedBoard feeds={{ photos: "area-photos", places: "activities" }}>

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The pair: its stores",
+  "description": "The first half of the power instrument: the stores as gauges, and the names of the rows of the second half.",
+  "type": "object",
+  "required": [
+    "reads"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the power readings come from: victron."
+    },
+    "key": {
+      "type": "object",
+      "required": [
+        "shows",
+        "words"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The layout's state it shows."
+        },
+        "words": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the key says."
+        }
+      },
+      "description": "A key in the bottom bar that shows another of the layout's states. Drawn only while the two take turns."
+    }
+  }
+}

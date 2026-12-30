@@ -117,7 +117,10 @@ screen is the one written in code.
 
 A deployment keeps one file for each display beside its layouts,
 `layouts/home/<dashboard>.<display>.json` (`1` for the first display, `2` for a second), and
-`stage-frontend.sh` lays them in `home/` in this folder when the page is built.
+`stage-frontend.sh` lays them in `home/` in this folder when the page is built. Where a layout has
+several states with an LCARS screen, a state may have a file of its own,
+`<dashboard>.<display>.<state>.json`, and each of them one more for a display that stands upright,
+`….portrait.json`. The plainer file stands in for one that is not there.
 
 ```json
 {
@@ -143,15 +146,17 @@ A deployment keeps one file for each display beside its layouts,
 ```
 
 - `set` is the kit's set screen; its README ("A screen you lay out yourself") and its
-  `src/composer/spec.ts` say what a column and a frame may have. How many rows a frame gets is
-  not in the file: it follows what the frame holds now.
+  `src/composer/spec.ts` say what a column and a frame may have. How many rows a frame gets
+  follows what it holds now, unless the file says a number (`rows`).
 - `touch`: the display is touched, so a frame can be given its whole column for a minute.
-- `scale`: how large it is drawn. Left out, a second display takes the scale it has now.
+- `scale`: how large it is drawn. Left out, a second display takes the scale it has now. `"width"` is
+  for a display that stands upright: as large as on one as high as this one is wide.
 - A widget is one of the kit's, with its data as values or as pointers (`"{weather.current.uv}"`),
   or one of the dashboard's own whole frames, which names the feed it reads. Those have a page, a
   schema and a measured room in `../lcars/home/` (`widgets/`, `room.json`).
 - Beside the feeds there is `here`: `{here.title}` is the place we are at and `{here.wider}` the
-  wider one, as the screens written in code name them.
+  wider one, as the screens written in code name them; `{here.stop}` is the place we stopped at, and
+  `{here.name}` the dashboard's own name.
 
 **Another widget of the dashboard's own.** Register it in `../lcars/home/widgets.tsx`
 (`ownWidget`), give it a page and a schema in `../lcars/home/widgets/`, and measure its room:

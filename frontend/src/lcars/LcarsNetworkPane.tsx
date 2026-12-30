@@ -40,6 +40,8 @@ export function LcarsNetworkPane({
   shade = "b",
   rows: n,
   columns = 1,
+  feed = "peplink",
+  model = "llm-status",
 }: {
   arm?: "left" | "right";
   shade?: "a" | "b" | "c";
@@ -47,11 +49,14 @@ export function LcarsNetworkPane({
   rows: number;
   /** How many columns it may take, in a wide frame, before that. */
   columns?: number;
+  /** Where the links are read from, and how the house's own model is. */
+  feed?: string;
+  model?: string;
 }) {
-  const router = useFeed<PeplinkData>("peplink");
-  const gone = !!useOldData("peplink")?.gone;
+  const router = useFeed<PeplinkData>(feed);
+  const gone = !!useOldData(feed)?.gone;
   // The house's own model answers over the same way home
-  const llm = useFeed<{ state?: string }>("llm-status");
+  const llm = useFeed<{ state?: string }>(model);
   const rows = frameRows([n]);
 
   const { active, standby, down } = linksOf(router?.wan ?? {});
@@ -92,17 +97,17 @@ export function LcarsNetworkPane({
       rows={rows}
       top={
         <>
-          {arm === "right" && <Lamp feed="peplink" signal="link" />}
+          {arm === "right" && <Lamp feed={feed} signal="link" />}
           <Seg grow>
             <Caption>Network</Caption>
           </Seg>
-          {arm === "left" && <Lamp feed="peplink" signal="link" />}
+          {arm === "left" && <Lamp feed={feed} signal="link" />}
         </>
       }
       bottom={
         <Seg grow>
           {words}
-          <Stale feed="peplink" />
+          <Stale feed={feed} />
         </Seg>
       }
     >

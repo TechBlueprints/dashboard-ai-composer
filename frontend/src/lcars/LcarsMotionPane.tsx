@@ -33,6 +33,9 @@ interface LastStop {
   lon?: number;
 }
 
+/** The feeds it is drawn from. */
+export const MOTION_FEEDS = { position: "gps", motion: "motion", stop: "nearby-place" };
+
 /** The lines under the speed. */
 const LINES = 2;
 
@@ -60,6 +63,7 @@ export function LcarsMotionPane({
   rows: n = 6,
   railLead,
   railEnd,
+  feeds = MOTION_FEEDS,
 }: {
   arm?: "left" | "right";
   shade?: "a" | "b" | "c";
@@ -67,11 +71,13 @@ export function LcarsMotionPane({
   rows?: number;
   railLead?: ReactNode;
   railEnd?: ReactNode;
+  /** Where they are read from: the position, the motion, the last stop. */
+  feeds?: typeof MOTION_FEEDS;
 }) {
-  const at = useFeed<Position>("gps");
-  const motion = useFeed<Motion>("motion");
-  const stop = useFeed<LastStop>("nearby-place");
-  const old = useOldData("gps");
+  const at = useFeed<Position>(feeds.position);
+  const motion = useFeed<Motion>(feeds.motion);
+  const stop = useFeed<LastStop>(feeds.stop);
+  const old = useOldData(feeds.position);
   const tall = n - LINES;
   const rows = frameRows([tall, LINES]);
 
@@ -96,17 +102,17 @@ export function LcarsMotionPane({
       top={
         <>
           {railLead}
-          {arm === "right" && <Lamp feed="gps" signal="talk" />}
+          {arm === "right" && <Lamp feed={feeds.position} signal="talk" />}
           <Seg grow>
             <Caption>Motion</Caption>
           </Seg>
-          {arm === "left" && <Lamp feed="gps" signal="talk" />}
+          {arm === "left" && <Lamp feed={feeds.position} signal="talk" />}
           {railEnd}
         </>
       }
       bottom={
         <Seg grow>
-          <Stale feed="gps" />
+          <Stale feed={feeds.position} />
           {at?.source && FROM[at.source] && <Caption>{FROM[at.source]}</Caption>}
         </Seg>
       }

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Where we are",
+  "description": "A map of where the display is, and of the place in the picture beside it.",
+  "type": "object",
+  "required": [
+    "position",
+    "places"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "position": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the position comes from: gps."
+    },
+    "places": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the places come from: activities."
+    },
+    "follow": {
+      "type": "boolean",
+      "description": "Under way: the display stays in the middle and no place is marked. Leave it out where it stands still."
+    }
+  }
+}

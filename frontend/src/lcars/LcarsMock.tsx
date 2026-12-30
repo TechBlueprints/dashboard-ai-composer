@@ -43,6 +43,7 @@
  */
 
 import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { currentFormFactor } from "../lib/formFactor";
 import { useFeed } from "../lib/useFeed";
 import {
   allocateRows,
@@ -65,9 +66,11 @@ import { LcarsPhotoPane, ROWS as PHOTO_ROWS } from "./LcarsPhotoPane";
 import { LcarsPlanPane, usePlanDemand, usePlanRoomyRows } from "./LcarsPlanPane";
 import { HomeScreen } from "./home/HomeScreen";
 import { savedHome } from "./home/saved";
+import { BOARD_SUN_SCALE } from "./home/widgets";
 import { LcarsScreen, useDisplayScale } from "./kit";
 import { LCARS_THEMES, askedFrames, type LcarsTheme } from "./kit";
 import { LcarsMapContext, type LcarsMap } from "./LiveMap";
+import { LcarsSampleContext } from "./sample";
 import { useTvCast } from "./TvCast";
 import { TvInputKeys } from "./TvInputKeys";
 import { usePartAlone } from "./usePartAlone";
@@ -114,9 +117,6 @@ const BOARD_MAP_SHARE = 0.38;
  *  those folds (LcarsPlanPane), and a quiet day is not stretched much past
  *  the most to fill the height. */
 const BOARD_PLAN_M = [4.2, 9];
-/** The weather beside the board has sunrise and sunset up to this scale: a
- *  1080 px display is drawn larger, and its columns are too narrow. */
-const BOARD_SUN_SCALE = 0.6;
 
 /** The second display: the photo board, and beside it the day's plan over
  *  the map, whose curve is the screen's bottom right corner. With no trip
@@ -204,8 +204,18 @@ function Screen({ display, theme: set, showing }: { display: number; theme?: Lca
 
   // &home=described: the same screen from its saved description, where the
   // deployment has one (home/HomeScreen). No box asks for it
-  const home = params.get("home") === "described" ? savedHome(dash, display) : undefined;
-  if (home) return <HomeScreen doc={home} theme={theme} display={display} />;
+  if (params.get("home") === "described") {
+    const { state, turns, onShow } = showing;
+    const home = savedHome(dash, display, state ?? params.get("state") ?? undefined, currentFormFactor() === "portrait");
+    // Only being looked at, a trailer's screen shows samples (TrailerScreens)
+    const samples = state === undefined && display === 1 && dash !== "travel";
+    if (home)
+      return (
+        <LcarsSampleContext.Provider value={samples}>
+          <HomeScreen key={home.ask} doc={home} dashboard={dash} theme={theme} display={display} turns={turns} onShow={onShow} />
+        </LcarsSampleContext.Provider>
+      );
+  }
 
   const Own = OWN[dash];
   if (Own) return <Own theme={theme} display={display} />;

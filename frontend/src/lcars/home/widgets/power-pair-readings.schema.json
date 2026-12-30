@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The pair: its readings",
+  "description": "The second half of the power instrument: each row's figure in the arm, and its words or bar beside it.",
+  "type": "object",
+  "required": [
+    "reads"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reads": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the power readings come from: victron."
+    }
+  }
+}

@@ -54,6 +54,8 @@ export function LcarsHereMapPane({
   follow = false,
   railLead,
   railEnd,
+  feed = "gps",
+  places = "activities",
 }: {
   arm?: "left" | "right";
   shade?: "a" | "b" | "c";
@@ -64,9 +66,12 @@ export function LcarsHereMapPane({
   follow?: boolean;
   railLead?: ReactNode;
   railEnd?: ReactNode;
+  /** Where the position is read from, and the places nearby. */
+  feed?: string;
+  places?: string;
 }) {
-  const at = useFeed<{ latitude?: number; longitude?: number }>("gps");
-  const { activities, index, activity, locationName } = useSpotlight();
+  const at = useFeed<{ latitude?: number; longitude?: number }>(feed);
+  const { activities, index, activity, locationName } = useSpotlight(undefined, places);
   const [lat, lon] = [at?.latitude, at?.longitude];
   const home = useMemo<Place | null>(() => (lat != null && lon != null ? [lat, lon] : null), [lat, lon]);
   const place = follow ? null : activity;
@@ -94,12 +99,12 @@ export function LcarsHereMapPane({
       top={
         <>
           {railLead}
-          {arm === "right" && <Lamp feed="gps" signal="link" />}
+          {arm === "right" && <Lamp feed={feed} signal="link" />}
           {/* Under way the area's name is that of the last stop (LcarsMotionPane) */}
           <Seg grow>
             <Caption>{(!follow && locationName) || "Map"}</Caption>
           </Seg>
-          {arm === "left" && <Lamp feed="gps" signal="link" />}
+          {arm === "left" && <Lamp feed={feed} signal="link" />}
           {railEnd}
         </>
       }

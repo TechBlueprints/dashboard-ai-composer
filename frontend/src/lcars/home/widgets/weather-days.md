@@ -28,4 +28,5 @@ Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).
 
 ## In a description
 
+- `rows` is the most rows it draws. In a frame with one more they are higher, for its large lines.
 - `place` is the place the readings are for, in the bottom bar.

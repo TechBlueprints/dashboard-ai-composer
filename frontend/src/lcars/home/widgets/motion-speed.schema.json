@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Under way",
+  "description": "The speed as one large figure, how far the last stop is behind, and the position.",
+  "type": "object",
+  "required": [
+    "position",
+    "motion",
+    "stop"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "position": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed the position comes from, with its speed where the receiver knows one: gps."
+    },
+    "motion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed with the speed where the position has none: motion."
+    },
+    "stop": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The feed with the last place stopped at: nearby-place."
+    }
+  }
+}
