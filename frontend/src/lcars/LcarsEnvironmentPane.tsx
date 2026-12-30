@@ -168,6 +168,7 @@ export function LcarsEnvironmentPane({
   layout = "tall",
   rows: wideRows = WIDE_ROWS,
   armWidth = LABEL_W,
+  sun = true,
 }: {
   /** Which side the frame's arm is on: the screen's outer side. */
   arm?: "left" | "right";
@@ -177,6 +178,9 @@ export function LcarsEnvironmentPane({
   layout?: "tall" | "wide";
   /** Wide: rows of the whole frame, the header row and the forecast's. */
   rows?: number;
+  /** Sunrise and sunset, a forecast row with the longest words: left out
+   *  where the columns are too narrow for them. */
+  sun?: boolean;
   railLead?: ReactNode;
   railEnd?: ReactNode;
   shade?: "a" | "b";
@@ -259,7 +263,7 @@ export function LcarsEnvironmentPane({
   ];
   const forecast: Array<[string, (d: Day) => Cell]> = [
     ...daily,
-    ["Sun", (d) => ({ text: `${clock(d.sunrise)} – ${clock(d.sunset)}` })],
+    ...(sun ? [["Sun", (d) => ({ text: `${clock(d.sunrise)} – ${clock(d.sunset)}` })] as [string, (d: Day) => Cell]] : []),
     ...PERIODS.map((p) => period(p.label, p.hour)),
   ];
 

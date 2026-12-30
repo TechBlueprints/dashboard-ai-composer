@@ -161,13 +161,15 @@ lat/lon), and sets `category="memory"`.
   so the `people_*` and `landscape_*` settings apply only if that listing returns nothing. Tiles
   still show distance and drive time from the dashboard. Outside the circle, or if a key is
   missing or invalid, the normal range rules apply.
-- **Photos with people** (optional; only inside the fixed photo area, whose
-  listing says who is in a photo): `immich.people_ratio = 4` shows four photos with people in
+- **Photos with people** (optional): `immich.people_ratio = 4` shows four photos with people in
   them for each one without, evenly mixed, as far as there are any. "People" is Immich's face
   recognition under the `immich.family_match` rules, so a person seen from behind does not count.
   Only the owner's key is told about the faces in a photo; a photo counts if any key's listing has
   them. A place nearby also takes the nearest photo with people before a nearer one without.
-  0 (the default) is no preference.
+  Inside the fixed photo area the listing says who is in a photo. Anywhere else each photo in range is
+  asked for by itself (`GET /assets/{id}`), newest first, eight at a time and for 20 seconds at most in one
+  search; an answer is kept for a day, and a photo with none yet counts as one without people.
+  0 (the default) is no preference and asks nothing.
 - **Today's park first** (a Walt Disney World part: it knows that resort's four parks and no
   other place, and does nothing anywhere else; only inside the fixed photo area): `itinerary.file` is the path of the
   travel itinerary, for example `/etc/dashboard/itinerary.json`. When its entry for today names a

@@ -1261,6 +1261,73 @@ def test_people_seen_by_any_account_count():
     assert pool == {"us": True, "view": False, "stranger": False}
 
 
+@pytest.fixture
+def nobody_known(monkeypatch):
+    """No answers kept from another test."""
+    from providers.poi import immich
+    monkeypatch.setattr(immich, "_people_kept", {})
+    return immich
+
+
+def _searched(photos, details, **kw):
+    """A provider outside any fixed area: a CLIP search finds `photos`, and
+    `details` says who is in each when it is asked for by itself."""
+    p = _provider(people_ratio=4, **kw)
+    p._smart_search = lambda query, size, state=None, city=None, api_key=None: list(photos)
+    p.asked = []
+
+    def detail(asset_id):
+        p.asked.append(asset_id)
+        people = details.get(asset_id)
+        return None if people is None else {"id": asset_id, "people": people}
+    p._asset_detail = detail
+    return p
+
+
+def test_people_are_asked_for_photo_by_photo_outside_a_fixed_area(nobody_known):
+    # A search's hit has an empty list of people whoever is in the photo
+    photos = [{**_asset(aid, SPRINGS[0] + i * 0.01, SPRINGS[1]), "people": []}
+              for i, aid in enumerate(["us", "view", "stranger", "lost"])]
+    photos.append(_asset("far", POI_LAT, POI_LON))
+    details = {"us": [_person("")], "view": [], "stranger": [_person("", hidden=True)]}
+    p = _searched(photos, details)
+    pool = {c["asset_id"]: c.get("has_people") for c in p.candidates(*SPRINGS)}
+    assert pool == {"us": True, "view": False, "stranger": False, "lost": None}
+    assert "far" not in p.asked                    # out of range: not asked for
+    # Kept for the next search, but for the one that got no answer
+    again = _searched(photos, details)
+    assert {c["asset_id"]: c.get("has_people") for c in again.candidates(*SPRINGS)} == pool
+    assert again.asked == ["lost"]
+
+
+def test_people_ratio_holds_for_a_searched_pool(nobody_known):
+    photos = [_asset(f"{'p' if i % 2 else 'o'}{i}", SPRINGS[0] + i * 0.003, SPRINGS[1],
+                     taken=f"2025-01-{1 + i % 28:02d}T10:00:00Z") for i in range(60)]
+    p = _searched(photos, {a["id"]: [_person("")] if a["id"][0] == "p" else [] for a in photos})
+    assert _kinds(p.select(p.candidates(*SPRINGS), 25)).count("P") == 20
+
+
+def test_people_not_answered_in_time_are_left_out(nobody_known, monkeypatch):
+    import threading
+    monkeypatch.setattr(nobody_known, "_PEOPLE_SECONDS", 0.3)
+    p = _searched([_asset("slow", *SPRINGS), _asset("us", SPRINGS[0] + 0.01, SPRINGS[1])],
+                  {"us": [_person("")]})
+    quick, held = p._asset_detail, threading.Event()
+    p._asset_detail = lambda aid: held.wait(5) and None if aid == "slow" else quick(aid)
+    try:
+        pool = {c["asset_id"]: c.get("has_people") for c in p.candidates(*SPRINGS)}
+    finally:
+        held.set()
+    assert pool == {"slow": None, "us": True}
+
+
+def test_nobody_is_asked_for_without_a_ratio(nobody_known):
+    p = _searched([_asset("us", *SPRINGS)], {"us": [_person("")]})
+    p.people_ratio = 0
+    assert "has_people" not in p.candidates(*SPRINGS)[0]
+    assert p.asked == []
+
+
 def test_people_are_only_asked_for_with_a_ratio(monkeypatch):
     import io
     import json

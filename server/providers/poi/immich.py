@@ -30,7 +30,10 @@ import base64
 import bisect
 import json
 import math
+import threading
+import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
@@ -49,6 +52,16 @@ DEFAULT_HALF_LIFE_YEARS = 2.0
 # first). A bound for when no state is known and the whole library is listed.
 _AREA_PAGE_SIZE = 1000
 _AREA_MAX_PAGES = 30
+
+# Who is in a photo that only a CLIP search found is asked for photo by photo:
+# so many at once, and no longer than this for one search. What is left is
+# asked at the next one, since an answer is kept for a day.
+_PEOPLE_AT_ONCE = 8
+_PEOPLE_SECONDS = 20
+_PEOPLE_KEPT_SECONDS = 86400
+_PEOPLE_KEPT_MOST = 20000
+_people_kept: Dict[tuple, tuple] = {}  # (endpoint, asset id) -> (when, people)
+_people_lock = threading.Lock()
 
 
 def _as_float(value, default: float) -> float:
@@ -143,8 +156,9 @@ class ImmichPOIProvider(BasePOIProvider):
         # newest-only-per-location behavior.
         self.dedup_per = (dedup_per or "hour").lower()
         # Photos with people in them for each one without (4 = four to one), as
-        # far as the pool has them. 0: no preference. Only the fixed area's
-        # listing says who is in a photo; a pool without that is not affected.
+        # far as the pool has them. 0: no preference. The fixed area's listing
+        # says who is in a photo; for any other pool each photo is asked for
+        # (_ask_who_is_in).
         self.people_ratio = max(0.0, _as_float(people_ratio, 0.0))
         self.now = now  # injectable for tests; else datetime.now(utc) at call time
         self._owners: Optional[Dict[str, str]] = None  # ownerId -> profile name
@@ -345,6 +359,53 @@ class ImmichPOIProvider(BasePOIProvider):
 
     def _owner_name(self, asset: Dict) -> Optional[str]:
         return self._owner_map().get(asset.get("ownerId") or "")
+
+    def _ask_who_is_in(self, pois: List[Dict]) -> None:
+        """Set has_people on the photos whose search did not say who is in them.
+
+        A CLIP search's hits come without the people Immich recognised, so each
+        photo is asked for by itself, newest first, a few at a time and for
+        _PEOPLE_SECONDS at most. A photo with no answer by then goes without
+        one, and is picked as one without people.
+        """
+        now = time.time()
+        with _people_lock:
+            known = {key: people for key, (when, people) in _people_kept.items()
+                     if key[0] == self.endpoint and now - when < _PEOPLE_KEPT_SECONDS}
+
+        def tell(poi: Dict, people: List) -> None:
+            poi["has_people"] = any(self._is_family(p) for p in people if isinstance(p, dict))
+
+        ask = []
+        for poi in sorted((p for p in pois if "has_people" not in p), key=self._recency_key):
+            people = known.get((self.endpoint, poi["asset_id"]))
+            if people is None:
+                ask.append(poi)
+            else:
+                tell(poi, people)
+        if not ask:
+            return
+
+        def look(poi: Dict):
+            detail = self._asset_detail(poi["asset_id"])
+            return None if detail is None else (detail.get("people") or [])
+
+        pool = ThreadPoolExecutor(max_workers=_PEOPLE_AT_ONCE)
+        try:
+            asked = {pool.submit(look, poi): poi for poi in ask}
+            done, _ = wait(asked, timeout=_PEOPLE_SECONDS)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        found = {}
+        for future in done:
+            people = None if future.exception() else future.result()
+            if people is not None:
+                tell(asked[future], people)
+                found[(self.endpoint, asked[future]["asset_id"])] = (now, people)
+        with _people_lock:
+            if len(_people_kept) + len(found) > _PEOPLE_KEPT_MOST:
+                _people_kept.clear()
+            _people_kept.update(found)
 
     # -- asset -> POI ------------------------------------------------------
 
@@ -613,8 +674,10 @@ class ImmichPOIProvider(BasePOIProvider):
         # Search every account key — each only sees its own owned assets, so this
         # is how everyone's (incl. recent, partner-shared-in-UI) photos surface.
         assets: List[Dict] = []
+        listed = set()  # the photos whose listing says who is in them
         for key in self.api_keys:
             found = self._list_photos(state, key) if fixed_area else []
+            listed.update(a["id"] for a in found if a.get("id"))
             if not found:  # normal case, or the area listing came back empty
                 found = (self._smart_search(self.people_terms, self.people_limit, state, city, key)
                          + self._smart_search(self.landscape_terms, self.landscape_limit, state, city, key))
@@ -638,6 +701,9 @@ class ImmichPOIProvider(BasePOIProvider):
             seen.add(aid)
             if aid in peopled:
                 asset = {**asset, "people": peopled[aid]}
+            elif aid not in listed:
+                # A search's hit: no people named is no answer, not "nobody"
+                asset = {k: v for k, v in asset.items() if k != "people"}
             if self.min_detail > 0 and self._detail(asset) < self.min_detail:
                 continue  # featureless (blank/solid-color) — skip
             poi = self._to_poi(asset, lat, lon, now)
@@ -649,6 +715,8 @@ class ImmichPOIProvider(BasePOIProvider):
                 in_range = poi.get("distance_miles", 1e9) <= radius_mi
             if in_range:
                 pois.append(poi)
+        if self.people_ratio > 0:
+            self._ask_who_is_in(pois)
         return pois
 
     def select(self, pool: List[Dict], limit: int) -> List[Dict]:

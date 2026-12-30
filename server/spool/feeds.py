@@ -1950,12 +1950,16 @@ def build_feeds(ctx: FeedContext, get_peplink_provider=None, tv_input=None,
     dashboard_name = ctx.config.get("dashboard.name", "dashboard")
     family_name = ctx.config.get("dashboard.family_name", "")
     wall_default = ctx.config.get("camera-wall.default_cameras", "")
+    itinerary = get_itinerary(ctx.config.get("itinerary.file", ""))
     ctx.store.write("config", {
         "dashboard": dashboard_name,
         "location_name": ctx.manual_location_name,
         "location_sub": ctx.manual_location_sub,
         # The welcome pane's greeting; a deployment's own, with no default
         "family_name": family_name if isinstance(family_name, str) else "",
+        # Whether there is ever a trip plan (the itinerary feed): without one a
+        # second display gives the plan's place to the weather
+        "trip_plan": bool(itinerary),
         # The camera wall's cameras while nobody is moving; none by default
         "camera_wall_default": [name.strip() for name in wall_default.split(",") if name.strip()]
                                if isinstance(wall_default, str) else [],
@@ -1970,7 +1974,6 @@ def build_feeds(ctx: FeedContext, get_peplink_provider=None, tv_input=None,
         add("motion", _make_motion_fetch(ctx), "time=5s", persist=False, failure_backoff=5)
 
     # --- trip itinerary (a local file: cheap to look at every minute) --------
-    itinerary = get_itinerary(ctx.config.get("itinerary.file", ""))
     if itinerary:
         add("itinerary", _make_itinerary_fetch(ctx, itinerary), "time=1m",
             persist=False)

@@ -161,6 +161,12 @@ def _config_feed(settings):
     return next(call.args[1] for call in ctx.store.write.call_args_list if call.args[0] == "config")
 
 
+def test_the_page_is_told_whether_there_is_ever_a_trip_plan(tmp_path):
+    assert _config_feed({})["trip_plan"] is False
+    # Set, and not there yet: the plan's frame says so itself
+    assert _config_feed({"itinerary.file": str(tmp_path / "plan.json")})["trip_plan"] is True
+
+
 def test_the_camera_wall_has_no_cameras_of_its_own():
     assert _config_feed({})["camera_wall_default"] == []
 

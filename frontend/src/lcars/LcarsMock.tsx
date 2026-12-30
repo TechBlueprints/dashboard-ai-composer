@@ -24,7 +24,8 @@
  *  - A second display (a state with "display": 2, or &display=2 on the
  *    mock's address): the photo board, cards of several sizes
  *    (lcars/LcarsBoardPane), and beside it the day's plan over the map of
- *    where the photos are (lcars/LcarsBoardMapPane).
+ *    where the photos are (lcars/LcarsBoardMapPane). A dashboard that has
+ *    no trip plan has the weather in its place.
  *
  *  - Any other dashboard, if the deployment brings a screen for it by the
  *    dashboard's name (deployment/<name>.lcars.tsx; deployment/README.md).
@@ -70,6 +71,8 @@ interface DashboardConfig {
   dashboard?: string;
   location_name?: string;
   location_sub?: string;
+  /** Whether this dashboard ever has a trip plan (the itinerary feed). */
+  trip_plan?: boolean;
 }
 
 /** What a deployment's own LCARS screen is given. */
@@ -111,10 +114,14 @@ const BOARD_MAP_SHARE = 0.38;
  *  those folds (LcarsPlanPane), and a quiet day is not stretched much past
  *  the most to fill the height. */
 const BOARD_PLAN_M = [4.2, 9];
+/** The weather beside the board has sunrise and sunset up to this scale: a
+ *  1080 px display is drawn larger, and its columns are too narrow. */
+const BOARD_SUN_SCALE = 0.6;
 
 /** The second display: the photo board, and beside it the day's plan over
- *  the map, whose curve is the screen's bottom right corner. */
-function SecondDisplay({ theme }: { theme: LcarsTheme }) {
+ *  the map, whose curve is the screen's bottom right corner. With no trip
+ *  plan to show (`plan`) the weather has the plan's place. */
+function SecondDisplay({ theme, plan }: { theme: LcarsTheme; plan: boolean }) {
   const scale = useDisplayScale();
   const board = useBoardState();
   const mapHeight = (BOARD_MAP_SHARE * 100) / scale;
@@ -122,6 +129,7 @@ function SecondDisplay({ theme }: { theme: LcarsTheme }) {
   // The plan's two clusters of rows (the park, the schedule): one break
   const [most, fewest] = BOARD_PLAN_M.map((m) => rowsWithin(planHeight, m, 1));
   const planRows = Math.max(fewest, Math.min(most, usePlanRoomyRows()));
+  const weatherRows = Math.min(most, useEnvironmentDemand().max);
   // &frames=: back to back (the board's arm beside the column's), or every
   // arm on the left. Either way the column's arms stand between the photos
   // and the column, and the thin line there is not drawn
@@ -131,7 +139,11 @@ function SecondDisplay({ theme }: { theme: LcarsTheme }) {
     <LcarsScreen theme={theme} cols="board" frames={frames} scale={scale}>
       <LcarsBoardPane board={board} arm={frames === "spine" ? "right" : "left"} />
       <LcarsStack heights={[planHeight, mapHeight]}>
-        <LcarsPlanPane arm={columnArm} shade="b" rows={planRows} touch={false} roomy />
+        {plan ? (
+          <LcarsPlanPane arm={columnArm} shade="b" rows={planRows} touch={false} roomy />
+        ) : (
+          <LcarsEnvironmentPane arm={columnArm} armWidth={SIDE_ARM} layout="wide" shade="b" rows={weatherRows} sun={scale <= BOARD_SUN_SCALE} />
+        )}
         <LcarsBoardMapPane board={board} arm={columnArm} />
       </LcarsStack>
     </LcarsScreen>
@@ -212,9 +224,9 @@ function Screen({ display, theme: set, showing }: { display: number; theme?: Lca
   const Own = OWN[dash];
   if (Own) return <Own theme={theme} display={display} />;
 
-  // A second display has the photo board, the day's plan and the map,
-  // whichever dashboard it is
-  if (display > 1) return <SecondDisplay theme={theme} />;
+  // A second display has the photo board, the day's plan (or the weather)
+  // and the map, whichever dashboard it is
+  if (display > 1) return <SecondDisplay theme={theme} plan={config?.trip_plan !== false} />;
 
   if (dash === "camera-wall") return <LcarsCameraWall theme={theme} />;
 
