@@ -3,6 +3,7 @@
  * the size that gives it so many rows, so high, and so much width. Everything
  * it shows is made up here. measure.mjs drives it: window.bench(...) draws
  * and says what is wrong with what is drawn, by the kit's check of a screen.
+ * A deployment's own widgets have their feeds in a *.bench.tsx beside this file.
  */
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
@@ -21,6 +22,18 @@ const RULES: Record<string, () => Promise<{ default: unknown }>> = {
   ice: () => import("lcars-ai-composer/themes/ice.rules.json"),
   violet: () => import("lcars-ai-composer/themes/violet.rules.json"),
 };
+
+/** What a deployment brings for its own widgets, `export const bench: Brought`. */
+export interface Brought {
+  feeds: (long: boolean) => Record<string, unknown>;
+  cards?: Record<string, FeedCard>;
+  /** Those that may stand first with the screen's title, and those that may have the clock. */
+  leads?: string[];
+  clocked?: string[];
+  /** Words beside a title that show whole or not at all, by the room there is. */
+  whole?: RegExp;
+}
+const BROUGHT = Object.values(import.meta.glob<{ bench: Brought }>("./*.bench.tsx", { eager: true })).map((m) => m.bench);
 
 // ---- made-up feeds: as they usually are, and as long as they get ----
 const picture = (hue: number, w = 400, h = 300) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="hsl(${hue} 40% 45%)"/></svg>`)}`;
@@ -45,6 +58,8 @@ function feeds(long: boolean) {
     time: `${String(8 + Math.floor(i * 1.5)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`, end: `${String(9 + Math.floor(i * 1.5)).padStart(2, "0")}:00`, ...(long && i === 5 ? { warning: "Needs booking" } : {}),
   });
   return {
+    // Nobody moves at the first two, or somebody does at every one (Detector)
+    config: { camera_wall_default: CAMERAS.slice(0, 2) },
     activities: { location_name: long ? "Lantern Hill and the Lower Weirs" : "Lantern Hill", activities: Array.from({ length: 14 }, (_, i) => place(i)) },
     "area-photos": { location_name: long ? "Lantern Hill and the Lower Weirs" : "Lantern Hill", photos: Array.from({ length: 24 }, (_, i) => ({ ...place(i + 20), category: "memory", is_memory: true })) },
     "tv-input": { connected: true, current: "elsewhere", confirmed: true },
@@ -64,6 +79,37 @@ function feeds(long: boolean) {
       day: { number: 23, parks: [long ? "Lower Weirs Gardens" : "Weir Gardens"], park_hours: long ? "10:15 AM – 10:45 PM, Members 9:45 AM, Lantern Evening 12:15 AM" : "10 AM – 6 PM", park_reservation: true, items: Array.from({ length: long ? 9 : 4 }, (_, i) => booking(i)) },
     },
   };
+}
+
+/** Cameras: twelve, the last with a name of 46 letters. */
+const CAMERAS = ["dock_two", "cargo_bay", "airlock", "hangar_deck", "relay_mast", "pump_room", "signal_tower", "loading_ramp", "turbine_hall", "control_room", "east_gantry", "upper_hangar_deck_by_the_old_relay_mast_camera"];
+let moving = false;
+/** Stands in for the detector of the camera wall: it says who is moving when it is asked. */
+class Detector {
+  static readonly OPEN = 1;
+  readyState = 0;
+  onopen?: () => void;
+  onmessage?: (e: { data: string }) => void;
+  onclose?: () => void;
+  constructor() {
+    setTimeout(() => {
+      this.readyState = Detector.OPEN;
+      this.onopen?.();
+    });
+  }
+  send() {
+    const objects = moving ? [{ label: "person", stationary: false }] : [];
+    this.onmessage?.({ data: JSON.stringify({ topic: "camera_activity", payload: Object.fromEntries(CAMERAS.map((c) => [c, { objects }])) }) });
+  }
+  close() {
+    this.readyState = 3;
+    this.onclose?.();
+  }
+}
+window.WebSocket = Detector as unknown as typeof WebSocket;
+/** The wall is drawn when its pictures play. */
+async function played(long: boolean) {
+  for (let i = 0; i < 100 && document.querySelectorAll(".cam-pic.is-playing").length < (long ? CAMERAS.length : 2); i++) await settled(50);
 }
 
 /** A trailer's readings: with every one there is and the longest words, or few and small. */
@@ -93,8 +139,8 @@ const [BESIDE, PAD, GAP] = [10, 1.2, 2.2];
 ownWidget("bench-beside", { frame: () => null, room: { rows: { least: 1, want: 1, most: 1 }, width: { least: 1, want: 1 } } });
 
 /** What may stand in the first column with the screen's title, and what may have the clock. */
-const LEADS = ["place-photo", "photo-board", "power-stores", "power-pair-stores"];
-const CLOCKED = ["photo-board", "weather-days", "weather-now", "here-map", "power-stores", "motion-speed"];
+const LEADS = ["place-photo", "photo-board", "power-stores", "power-pair-stores", "camera-wall", ...BROUGHT.flatMap((b) => b.leads ?? [])];
+const CLOCKED = ["photo-board", "weather-days", "weather-now", "here-map", "power-stores", "motion-speed", "camera-wall", ...BROUGHT.flatMap((b) => b.clocked ?? [])];
 
 type Case = { widget: string; data: Record<string, unknown>; rows: number; w: number; m: number; theme: LcarsTheme; long: boolean };
 let show: (c: Case) => void = () => {};
@@ -104,7 +150,7 @@ function Bench() {
   if (!c) return null;
   const size = sizeOf(c);
   // As it stands on a home screen, with an empty frame beside it
-  const column = (id: string, widget: string, units: number) => ({ width: units, track: `${units}vh`, frames: [{ id, title: "", about: "load" as const, bands: [{ rows: c.rows, widgets: [{ widget, data: c.data }] }] }] });
+  const column = (id: string, widget: string, units: number) => ({ width: units, track: `${units}vh`, frames: [{ id, title: id === "bench" ? "Lantern Hill" : "", about: "load" as const, bands: [{ rows: c.rows, widgets: [{ widget, data: c.data }] }] }] });
   const columns = [column("bench", c.widget, size.w - 2 * PAD - GAP - BESIDE), column("beside", "bench-beside", BESIDE)];
   const leads = LEADS.includes(c.widget);
   const screen: Screen = { title: "Lantern Hill", clock: CLOCKED.includes(c.widget) ? "bench" : "beside", columns: leads ? columns : columns.reverse() };
@@ -125,20 +171,25 @@ const settled = (ms: number) => new Promise((r) => setTimeout(r, ms));
 Object.assign(window, {
   windowFor,
   bench: async (c: Case) => {
-    for (const [feed, data] of Object.entries(feeds(c.long))) {
-      // With its card where the page has one for its samples: units and lines come with the feed
-      const card = (CARDS as unknown as Record<string, FeedCard>)[feed];
+    moving = c.long;
+    const all = Object.assign(feeds(c.long), ...BROUGHT.map((b) => b.feeds(c.long)));
+    const cards = Object.assign({ ...CARDS }, ...BROUGHT.map((b) => b.cards)) as Record<string, FeedCard>;
+    for (const [feed, data] of Object.entries(all)) {
+      // With its card where there is one: units and lines come with the feed
+      const card = cards[feed];
       feedStore.set({ feed, version: `${c.long}`, updated: new Date().toISOString(), source: {}, data, ...(card ? { card } : {}) });
     }
     show(c);
     await document.fonts.ready;
     await settled(350);
+    if (c.widget === "camera-wall") await played(c.long);
     // Bars grow and words type themselves in: only what is there in the end counts
     for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
     await settled(100);
     const rules = readRules((await RULES[kitTheme(c.theme)]()).default) as ThemeRules;
-    // A booking's notes show whole or not at all, by the room there is
-    const notes = [...document.querySelectorAll(".lc-notes > span")].map((e) => `"${e.textContent}"`);
-    return checkDrawn(rules).found.filter((f) => f.widget !== "bench-beside" && !(f.rule === "cut" && notes.includes(f.what))).map((f) => `${f.rule}: ${f.what}`);
+    // A line's notes show whole or not at all, by the room there is; the check names 40 letters of them
+    const notes = [...document.querySelectorAll(".lc-notes > span")].map((e) => `"${e.textContent!.trim().slice(0, 40)}"`);
+    const free = (f: { rule: string; what: string }) => (f.rule === "cut" && notes.includes(f.what)) || (f.rule === "untitled" && BROUGHT.some((b) => b.whole?.test(f.what)));
+    return checkDrawn(rules).found.filter((f) => f.widget !== "bench-beside" && !free(f)).map((f) => `${f.rule}: ${f.what}`);
   },
 });

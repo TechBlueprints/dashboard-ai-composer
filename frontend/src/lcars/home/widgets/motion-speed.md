@@ -22,7 +22,7 @@ Data: `motion-speed.schema.json`.
 
 ## Room
 
-4 rows at least, 6 as a rule, 9 at most: the last two are the lines, the others the speed's. 50 units beside
+4 rows at least, 6 as a rule, 9 at most: the last two are the lines, the others the speed's. 51 units beside
 the arm with the clock in its bar; with the screen's title in it as well, 68.
 
 Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).

@@ -22,7 +22,7 @@ Data: `weather-now.schema.json`.
 
 ## Room
 
-67 units high at least, 97 as a rule, and 47 units beside the arm.
+67 units high at least, 97 as a rule, and 48 units beside the arm.
 
 Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).
 

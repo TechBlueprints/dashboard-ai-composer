@@ -8,9 +8,11 @@
 //
 // Run it in frontend/. It builds the bench beside it, serves it on this machine and starts the
 // Chrome the machine has (CHROME names another). The map has no tiles here: nothing leaves the
-// machine. It exits 1 where --verify finds a size that does not hold.
+// machine. The camera wall has drawn pictures (public/go2rtc/) and asks no camera. A deployment's own
+// widgets are listed in a *.widgets.json beside this file: run it in the staged folder for them
+// (src/deployment/README.md). It exits 1 where --verify finds a size that does not hold.
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,11 +35,18 @@ const DATA = {
   "power-distribution": { reads: "victron" },
   "power-pair-stores": { reads: "victron" },
   "power-pair-readings": { reads: "victron" },
+  "camera-wall": {},
 };
 /** Rows each is drawn at, and how high one is there. */
-const ROWS = { "place-photo": [4, 5, 6, 8, 15], "photo-board": [1], "board-map": [1], "weather-days": [3, 4, 5, 7, 9], "day-plan": [3, 4, 6, 8, 12, 16], "motion-speed": [3, 4, 5, 6, 9], "network-links": [3, 5, 6, 7, 9], "power-stores": [4, 5, 6, 7, 8, 12], "power-distribution": [16] };
+const ROWS = { "place-photo": [4, 5, 6, 8, 15], "photo-board": [1], "board-map": [1], "weather-days": [3, 4, 5, 7, 9], "day-plan": [3, 4, 6, 8, 12, 16], "motion-speed": [3, 4, 5, 6, 9], "network-links": [3, 5, 6, 7, 9], "power-stores": [4, 5, 6, 7, 8, 12], "power-distribution": [16], "camera-wall": [24] };
 /** A whole frame of one row is as high as that row: these heights for it. */
 const HIGH = { "photo-board": [30, 45, 60, 90, 180], "board-map": [8, 12, 20, 40, 60], "here-map": [8, 12, 20, 40], "weather-now": [50, 60, 70, 80], "power-pair-stores": [50, 60, 70, 80], "power-pair-readings": [50, 60, 70, 80] };
+// A deployment's: { "room": its room.json from here, "widgets": { <name>: { "data": …, "rows": [those it is drawn at] } } }
+for (const file of readdirSync(HERE).filter((f) => f.endsWith(".widgets.json"))) {
+  const brought = JSON.parse(readFileSync(join(HERE, file), "utf8"));
+  Object.assign(ROOM, JSON.parse(readFileSync(join(HERE, brought.room), "utf8")).widgets);
+  for (const [name, { data, rows }] of Object.entries(brought.widgets)) [DATA[name], ROWS[name]] = [data, rows];
+}
 const WIDTHS = [24, 28, 32, 36, 40, 44, 48, 54, 60, 68, 76, 86, 100, 120, 135, 150, 170, 200, 240];
 const THEMES = ["ziggy", "picard", "amber", "ice", "violet"];
 const widgets = opt("widgets")?.split(",") ?? Object.keys(DATA);
@@ -61,6 +70,12 @@ const send = (method, params = {}, sessionId) => new Promise((done) => {
   waiting.set(++id, done);
   chrome.stdio[3].write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`);
 });
+/** Every page has the day whose date is widest in the clock's block, MON MAR 22: a bar may have
+ *  room for one day's date and none for the next one's. */
+const DAY = `{ const Real = Date, by = new Real(2027, 2, 22, 10).getTime() - Real.now(); window.Date = class extends Real {
+  constructor(...a) { if (a.length) super(...a); else super(Real.now() + by); }
+  static now() { return Real.now() + by; }
+}; }`;
 async function openPage() {
   const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank", newWindow: true });
   const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
@@ -73,7 +88,9 @@ async function openPage() {
   // The map's tiles are asked for from other hosts: not from here
   await send("Network.enable", {}, sessionId);
   await send("Network.setBlockedURLs", { urls: ["https://*"] }, sessionId);
-  await send("Page.navigate", { url: `${url}?at=10:10&pos=0&scale=0.5` }, sessionId);
+  await send("Page.enable", {}, sessionId);
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: DAY }, sessionId);
+  await send("Page.navigate", { url: `${url}?at=10:10&pos=0&scale=0.5&reveal=100` }, sessionId);
   while (!(await run("typeof window.bench === 'function'"))) await new Promise((r) => setTimeout(r, 50));
   return async (c) => {
     const [width, height] = await run(`windowFor(${JSON.stringify(c)})`);

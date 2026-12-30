@@ -22,7 +22,7 @@ Data: `weather-days.schema.json`.
 
 ## Room
 
-5 rows at least, 9 at most, and 56 units beside the arm.
+5 rows at least, 9 at most, and 58 units beside the arm.
 
 Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).
 

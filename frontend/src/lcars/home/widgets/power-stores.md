@@ -21,7 +21,7 @@ Data: `power-stores.schema.json`.
 
 ## Room
 
-Upright 6 rows at least, 8 as a rule and 12 at most. Lying down 7 rows, for a bank and six stores. 76 units
+Upright 6 rows at least, 8 as a rule and 12 at most. Lying down 7 rows, for a bank and six stores. 77 units
 beside the arm, measured upright with ten gauges, the title and the clock.
 
 Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).

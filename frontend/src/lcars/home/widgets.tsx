@@ -183,3 +183,6 @@ ownWidget("power-pair-readings", { frame: PowerPairReadings, room: room("power-p
 // One break more than it draws, as its place on the screen has always had
 ownWidget("day-plan", { frame: DayPlan, room: room("day-plan"), rows: planRows, breaks: 1 });
 ownWidget("camera-wall", { frame: CameraWall, room: room("camera-wall") });
+
+// And those a deployment brings (deployment/README.md)
+import.meta.glob("../../deployment/*.home.tsx", { eager: true });
