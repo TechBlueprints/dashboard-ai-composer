@@ -19,7 +19,7 @@ import type { MapKind } from "../lib/mapTiles";
 import { useFeed } from "../lib/useFeed";
 import { useSpotlight, type SpotlightActivity } from "../lib/useSpotlight";
 import { FitSeen, homeIcon, Marks } from "./LcarsBoardMapPane";
-import { Lamp } from "./kit";
+import { FitCaption, Lamp } from "./kit";
 import { LiveMap, MapCreditLine } from "./LiveMap";
 
 type Place = [lat: number, lon: number];
@@ -102,7 +102,7 @@ export function LcarsHereMapPane({
           {arm === "right" && <Lamp feed={feed} signal="link" />}
           {/* Under way the area's name is that of the last stop (LcarsMotionPane) */}
           <Seg grow>
-            <Caption>{(!follow && locationName) || "Map"}</Caption>
+            <FitCaption>{(!follow && locationName) || "Map"}</FitCaption>
           </Seg>
           {arm === "left" && <Lamp feed={feed} signal="link" />}
           {railEnd}

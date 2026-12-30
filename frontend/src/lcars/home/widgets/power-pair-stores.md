@@ -10,7 +10,7 @@ Data: `power-pair-stores.schema.json`.
 
 ## Does it need a model?
 
-**Procedural.** Levels by the table in `../../levels.ts`.
+**Procedural.** Levels by the table that comes with the feed (`docs/FEED_CARDS.md`).
 
 ## What it does with any data
 

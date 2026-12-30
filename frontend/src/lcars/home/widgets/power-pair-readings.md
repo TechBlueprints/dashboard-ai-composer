@@ -10,7 +10,7 @@ Data: `power-pair-readings.schema.json`.
 
 ## Does it need a model?
 
-**Procedural.** Figures, and levels by the table in `../../levels.ts`.
+**Procedural.** Figures, and levels by the table that comes with the feed (`docs/FEED_CARDS.md`).
 
 ## What it does with any data
 

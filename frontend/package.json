@@ -14,7 +14,7 @@
     "@fontsource-variable/antonio": "^5.3.1",
     "@fontsource-variable/outfit": "^5.3.1",
     "@fontsource-variable/playfair-display": "^5.3.1",
-    "lcars-ai-composer": "github:TechBlueprints/lcars-ai-composer#b44e78a70d1c8085dbc95e29bd3df0a4b1c710cd",
+    "lcars-ai-composer": "github:TechBlueprints/lcars-ai-composer#185bde175199f78e812bb9d8b9efc25f551d7c6e",
     "leaflet": "^1.9.4",
     "maplibre-gl": "6.23.1",
     "react": "^19.0.0",

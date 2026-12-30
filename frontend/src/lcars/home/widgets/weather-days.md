@@ -10,7 +10,7 @@ Data: `weather-days.schema.json`.
 
 ## Does it need a model?
 
-**Procedural.** Figures, words for a weather code and a colour over a line, by the table in `../../levels.ts`.
+**Procedural.** Figures, words for a weather code and a colour over a line, by the table that comes with the feed (`docs/FEED_CARDS.md`).
 
 ## What it does with any data
 

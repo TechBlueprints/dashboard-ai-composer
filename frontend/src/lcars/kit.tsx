@@ -9,7 +9,7 @@
  * own screens import these beside the kit's parts.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Caption,
   KeySeg,
@@ -67,6 +67,39 @@ export function Lamp({ feed, signal, width }: { feed: string; signal: Signal; wi
   const read = envelope?.source?.read ?? envelope?.updated;
   const delivered = !envelope || old ? null : read ? new Date(String(read)) : undefined;
   return <KitLamp about={signal} delivered={delivered} width={width} />;
+}
+
+/** A name from data, set inside a bar: drawn smaller where its block has too
+ *  little room for it; never cut. */
+export function FitCaption({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const words = ref.current;
+    const block = words?.closest<HTMLElement>(".lc-seg");
+    if (!words || !block) return;
+    const fit = () => {
+      words.style.fontSize = "";
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      for (let share = 0.96; share > 0.4; share -= 0.04) {
+        const drawn = range.getBoundingClientRect();
+        const box = block.getBoundingClientRect();
+        // In parts of a pixel: a block cuts what stands a hair out of it
+        if (drawn.left - box.left > -0.02 && box.right - drawn.right > -0.02) break;
+        words.style.fontSize = `${share}em`;
+      }
+    };
+    fit();
+    void document.fonts.ready.then(fit);
+    const seen = new ResizeObserver(fit);
+    seen.observe(block);
+    return () => seen.disconnect();
+  }, [children]);
+  return (
+    <Caption>
+      <span ref={ref}>{children}</span>
+    </Caption>
+  );
 }
 
 /** A warning, in a segment of a frame's bar, that what the frame shows is not

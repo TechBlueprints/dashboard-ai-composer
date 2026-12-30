@@ -9,7 +9,7 @@ Data: `power-stores.schema.json`.
 
 ## Does it need a model?
 
-**Procedural.** Levels by the table in `../../levels.ts`; a waste tank is in trouble when full, the others when empty.
+**Procedural.** Levels by the table that comes with the feed (`docs/FEED_CARDS.md`); a waste tank is in trouble when full, the others when empty.
 
 ## What it does with any data
 

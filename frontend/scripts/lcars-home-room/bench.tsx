@@ -11,6 +11,8 @@ import { feedStore } from "../../src/lib/feedStore";
 import { nowDate } from "../../src/lcars/clock";
 import { kitTheme, type LcarsTheme } from "../../src/lcars/kit";
 import { SharedBoard } from "../../src/lcars/home/widgets";
+import CARDS from "../../src/lcars/sample-cards.json";
+import type { FeedCard } from "../../src/lib/feedCard";
 
 const RULES: Record<string, () => Promise<{ default: unknown }>> = {
   ziggy: () => import("lcars-ai-composer/themes/ziggy.rules.json"),
@@ -123,7 +125,11 @@ const settled = (ms: number) => new Promise((r) => setTimeout(r, ms));
 Object.assign(window, {
   windowFor,
   bench: async (c: Case) => {
-    for (const [feed, data] of Object.entries(feeds(c.long))) feedStore.set({ feed, version: `${c.long}`, updated: new Date().toISOString(), source: {}, data });
+    for (const [feed, data] of Object.entries(feeds(c.long))) {
+      // With its card where the page has one for its samples: units and lines come with the feed
+      const card = (CARDS as unknown as Record<string, FeedCard>)[feed];
+      feedStore.set({ feed, version: `${c.long}`, updated: new Date().toISOString(), source: {}, data, ...(card ? { card } : {}) });
+    }
     show(c);
     await document.fonts.ready;
     await settled(350);
