@@ -79,7 +79,7 @@ sources = tempest, open-meteo
 | `[poi] travellers`, `children_ages` | Who the AI looks for places for: "a family of four", "9-12" | "a family with children", no ages |
 | `[poi] travel_style` | How they travel, such as "staying at a hotel": the AI repeats it | "on a trip" |
 | `[family-filter] blocked_words` | Names or words, comma-separated, that drop a place from the board beside the built-in list: the adult venues of your own area, for instance | Only the built-in list, which knows national chains |
-| `[overpass] servers` | The OpenStreetMap search servers (Overpass) to ask for places, comma-separated, one after the other. Each one asked is told the position | Three public ones (`server/providers/overpass.py`) |
+| `[overpass] servers` | The OpenStreetMap search servers (Overpass) to ask for places, comma-separated, one after the other. Each one asked is told the position | Two public ones (`server/providers/overpass.py`) |
 | `[server] bind` | The address the server answers on. `0.0.0.0` lets the network past nginx | `127.0.0.1`, for nginx on the same box |
 | `[lines] <name>` | Your own line for a kind of reading, such as `grade = concern < 80, warning < 70` ([FEED_CARDS.md](FEED_CARDS.md#the-table-of-lines)) | The table `server/providers/lines.json` |
 | `[feeds] modules` | Python modules that add the deployment's own feeds (`docs/REGISTRY_AND_EXTENSIONS.md`) | Only the server's own feeds |
