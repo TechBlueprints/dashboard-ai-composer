@@ -19,11 +19,13 @@ Data: `here-map.schema.json`.
 | No position | The map is centred on the places. |
 | No position and no places | The frame is empty. |
 | A place far from all others | The map does not grow for it until it is the one in the picture. |
+| A long name of the area | Drawn smaller, then on two lines. Never cut. |
 
 ## Room
 
-37 units high at least, and 76 units beside the arm: a long name of an area with the clock beside it needs
-that. A usual name fits in 55, and `Map`, which it says under way, as well.
+37 units high at least, and 76 units beside the arm: a long name of an area with the clock beside it stands
+on one line there, and on two where the bar is shorter. A usual name fits in 55, and `Map`, which it says
+under way, as well.
 
 Measured with `node scripts/lcars-home-room/measure.mjs` (`../room.json`).
 

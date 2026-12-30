@@ -297,3 +297,13 @@
 /* (said three times over: the kit's violet turns a label's tint by its place, in a rule this one must outweigh) */
 .lcars-screen[data-lcars-theme="violet"] .lc-strip > .lc-blk.label.label.label.t-normal { --lcars-own: dashboard; --piece-fill: var(--fb); }
 
+/* A name from data too long for its block even drawn smaller stands on two
+   lines (FitCaption in kit.tsx), each ending at the block's right */
+.lc-cap.lc-cap-two {
+  min-width: 0;
+  padding-bottom: 0;
+  line-height: 1.05;
+  white-space: normal;
+  text-wrap: balance;
+  text-align: right;
+}

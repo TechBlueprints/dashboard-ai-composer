@@ -69,24 +69,45 @@ export function Lamp({ feed, signal, width }: { feed: string; signal: Signal; wi
   return <KitLamp about={signal} delivered={delivered} width={width} />;
 }
 
-/** A name from data, set inside a bar: drawn smaller where its block has too
- *  little room for it; never cut. */
+/** The smallest a name is drawn on one line of a bar, as a share of a
+ *  caption's size; under it the name takes two lines. */
+const ONE_LINE_AT_LEAST = 72;
+const TWO_LINES_AT_LEAST = 48;
+
+/** A name from data, set inside a bar: where its block has too little room
+ *  it is drawn smaller, then on two lines. Never cut. */
 export function FitCaption({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const words = ref.current;
+    const cap = words?.parentElement;
     const block = words?.closest<HTMLElement>(".lc-seg");
-    if (!words || !block) return;
+    if (!words || !cap || !block) return;
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    /** Whether the name stands out of its block: the caption with its own margins, and the words in it. All
+     *  three are measured as drawn, so a screen drawn larger or smaller than its own units changes nothing. */
+    const over = () => {
+      const [drawn, held, box] = [range.getBoundingClientRect(), cap.getBoundingClientRect(), block.getBoundingClientRect()];
+      // In parts of a pixel: a block cuts what stands a hair out of it
+      if (held.left < box.left - 0.02 || held.right > box.right + 0.02) return true;
+      if (drawn.left < held.left - 0.02 || drawn.right > held.right + 0.02) return true;
+      // One line is as high as the bar's own captions. Two are held to the bar by their lines' height
+      if (!cap.classList.contains("lc-cap-two")) return false;
+      return held.top < box.top - 0.02 || held.bottom > box.bottom + 0.02;
+    };
     const fit = () => {
-      words.style.fontSize = "";
-      const range = document.createRange();
-      range.selectNodeContents(words);
-      for (let share = 0.96; share > 0.4; share -= 0.04) {
-        const drawn = range.getBoundingClientRect();
-        const box = block.getBoundingClientRect();
-        // In parts of a pixel: a block cuts what stands a hair out of it
-        if (drawn.left - box.left > -0.02 && box.right - drawn.right > -0.02) break;
-        words.style.fontSize = `${share}em`;
+      cap.style.fontSize = "";
+      cap.classList.remove("lc-cap-two");
+      // The caption's own size is set, so that a line is as high as its letters ask
+      const usual = parseFloat(getComputedStyle(cap).fontSize);
+      const at = (share: number) => (cap.style.fontSize = `${((usual * share) / 100).toFixed(2)}px`);
+      for (let share = 96; over() && share >= ONE_LINE_AT_LEAST; share -= 4) at(share);
+      if (!over()) return;
+      cap.classList.add("lc-cap-two");
+      for (let share = ONE_LINE_AT_LEAST; share >= TWO_LINES_AT_LEAST; share -= 4) {
+        at(share);
+        if (!over()) return;
       }
     };
     fit();
