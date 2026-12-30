@@ -53,6 +53,8 @@ const WORD_MS = 340;
 const LINE_MS = 1100;
 /** Lines stay as they were written unless breaking them makes the letters this much larger. */
 const WORTH_BREAKING = 1.4;
+/** And a word stays whole unless breaking it does so by this much: a web address, not "Dinner!". */
+const WORTH_SPLITTING = 3;
 
 /** The lines' words, each with when it comes, in ms from the start. */
 function schedule(text: string): { word: string; at: number }[][] {
@@ -79,7 +81,12 @@ function fit(box: HTMLElement, words: HTMLElement): void {
     return low;
   };
   words.style.whiteSpace = "normal";
-  const broken = largest();
+  words.style.overflowWrap = "anywhere";
+  let broken = largest();
+  words.style.overflowWrap = "normal";
+  const whole = largest();
+  if (broken > whole * WORTH_SPLITTING) words.style.overflowWrap = "anywhere";
+  else broken = whole;
   words.style.whiteSpace = "nowrap";
   if (broken > largest() * WORTH_BREAKING) {
     words.style.whiteSpace = "normal";
