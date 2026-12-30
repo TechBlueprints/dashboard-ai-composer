@@ -37,6 +37,14 @@ def checkout_layouts_dir(checkout: str = _CHECKOUT) -> str:
     return os.path.join(deployment, "layouts")
 
 
+def layouts_dir_of(config=None) -> str:
+    """Where this server's hand-written layouts lie."""
+    configured = config.get("layout.layouts_dir", "") if config else ""
+    if configured:
+        return configured
+    return DEFAULT_LAYOUTS_DIR if os.path.isdir(DEFAULT_LAYOUTS_DIR) else checkout_layouts_dir()
+
+
 class StaticLayoutProvider(LayoutProvider):
     #: Whether it needs a model (providers/inference.py)
     INFERENCE = {
@@ -49,16 +57,7 @@ class StaticLayoutProvider(LayoutProvider):
     def __init__(self, config=None, layouts_dir: Optional[str] = None,
                  log_func=None):
         self._log = log_func or (lambda msg: print(msg, flush=True))
-        if layouts_dir:
-            self._dir = layouts_dir
-        else:
-            configured = config.get("layout.layouts_dir", "") if config else ""
-            if configured:
-                self._dir = configured
-            elif os.path.isdir(DEFAULT_LAYOUTS_DIR):
-                self._dir = DEFAULT_LAYOUTS_DIR
-            else:
-                self._dir = checkout_layouts_dir()
+        self._dir = layouts_dir or layouts_dir_of(config)
         custom_dir = config.get("layout.custom_dir", "") if config else ""
         self._custom = CustomLayoutStore(custom_dir) if custom_dir else None
 

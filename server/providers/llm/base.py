@@ -212,6 +212,14 @@ def _int_option(options: Dict, key: str) -> Optional[int]:
     return value if value > 0 else None
 
 
+def as_one_text(prompt: str, turns: List[Dict]) -> str:
+    """A talk in one text, for a model that is asked with no memory of the last."""
+    said = [prompt]
+    for turn in turns:
+        said.append(f"Your answer was:\n\n{turn['content']}" if turn["role"] == "assistant" else turn["content"])
+    return "\n\n".join(said)
+
+
 def _sources_of(provider) -> List[Dict]:
     """The provider's last_sources as a list, or [] if it has none."""
     sources = getattr(provider, "last_sources", None)
@@ -245,6 +253,9 @@ class LLMProviderChain(LLMProvider):
                                  Set it with a big max_tokens — generation
                                  runs ~35 tokens/s, so time, not context, is
                                  what bounds a long thinking call
+        held: false              do not send an answer's JSON schema to this
+                                 server (complete()'s ``schema``): for one that
+                                 refuses it
     
     Usage:
         chain = LLMProviderChain(config, secrets, purpose="poi-ai")
@@ -400,7 +411,10 @@ class LLMProviderChain(LLMProvider):
                  timeout: int = 600, system: Optional[str] = None,
                  web_search: Optional[bool] = None,
                  reasoning: Optional[str] = None,
-                 images: Optional[List[bytes]] = None) -> Optional[str]:
+                 images: Optional[List[bytes]] = None,
+                 turns: Optional[List[Dict]] = None,
+                 schema: Optional[Dict] = None,
+                 temperature: Optional[float] = None) -> Optional[str]:
         """Try each provider until one succeeds.
 
         Args:
@@ -418,6 +432,13 @@ class LLMProviderChain(LLMProvider):
                     with ``supports_images`` is asked (OpenWebUI, the
                     household's own server); the others are passed over, so a
                     photo never goes to an outside service through this chain.
+            turns: What was said after the prompt, [{"role": "assistant" |
+                    "user", "content"}, ...], the last one the user's.
+            schema: The JSON Schema the answer is to have.
+            temperature: How freely it answers; None = the provider's own.
+                    These three go to a provider with ``supports_turns``; any
+                    other gets the talk as one text, and the caller checks the
+                    answer in any case.
         """
         self.last_sources = []
         for provider, provider_model, options in self._providers:
@@ -429,7 +450,14 @@ class LLMProviderChain(LLMProvider):
                                            reasoning)
                 if images:
                     kwargs["images"] = images
-                result = provider.complete(prompt, **kwargs)
+                said = prompt
+                if getattr(provider, "supports_turns", False):
+                    held = options.get("held", "").lower() not in ("false", "0", "no")
+                    more = {"turns": turns, "schema": schema if held else None, "temperature": temperature}
+                    kwargs.update({key: value for key, value in more.items() if value is not None})
+                elif turns:
+                    said = as_one_text(prompt, turns)
+                result = provider.complete(said, **kwargs)
                 if result:
                     self.last_sources = _sources_of(provider)
                     return result

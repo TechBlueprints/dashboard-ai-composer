@@ -243,6 +243,8 @@ class OpenWebUIProvider(BaseLLMProvider):
     # complete() takes ``images``. The chain sends a photo only to a provider
     # that says so, so family photos never reach a provider outside the house.
     supports_images = True
+    # It also takes ``turns``, ``schema`` and ``temperature``
+    supports_turns = True
 
     @staticmethod
     def _user_content(prompt: str, images: Optional[List[bytes]]):
@@ -260,7 +262,10 @@ class OpenWebUIProvider(BaseLLMProvider):
                  system: Optional[str] = None,
                  reasoning_effort: Optional[str] = None,
                  max_tokens: Optional[int] = None,
-                 images: Optional[List[bytes]] = None) -> Optional[str]:
+                 images: Optional[List[bytes]] = None,
+                 turns: Optional[List[Dict]] = None,
+                 schema: Optional[Dict] = None,
+                 temperature: Optional[float] = None) -> Optional[str]:
         """Generate text completion using OpenAI-compatible API.
 
         Args:
@@ -283,6 +288,9 @@ class OpenWebUIProvider(BaseLLMProvider):
             images: JPEG pictures to send with the prompt (the user turn
                     becomes text plus one ``image_url`` part per picture).
                     The model behind the alias must take images.
+            turns: What was said after the prompt: [{"role", "content"}, ...].
+            schema: The JSON Schema a server that can do it holds the answer to.
+            temperature: None = 0.7.
         """
         if not self.endpoint or not self.token:
             _log(f"complete skipped — endpoint or token unset")
@@ -302,9 +310,10 @@ class OpenWebUIProvider(BaseLLMProvider):
                 "model": model,
                 "messages": [
                     {"role": "system", "content": system or "You are a helpful assistant. Return only plain text, no formatting."},
-                    {"role": "user", "content": self._user_content(prompt, images)}
+                    {"role": "user", "content": self._user_content(prompt, images)},
+                    *(turns or []),
                 ],
-                "temperature": 0.7,
+                "temperature": 0.7 if temperature is None else temperature,
                 # Same cap as complete_json: POI discovery now takes the raw
                 # text (a markdown list, 1-6k chars) through this path.
                 "max_tokens": max_tokens or self.DEFAULT_MAX_TOKENS,
@@ -323,6 +332,9 @@ class OpenWebUIProvider(BaseLLMProvider):
                 data["features"] = {"web_search": True}
             if effort:
                 data["reasoning_effort"] = effort
+            if schema:
+                data["response_format"] = {"type": "json_schema",
+                                           "json_schema": {"name": "answer", "schema": schema}}
 
             req = urllib.request.Request(
                 self.endpoint,

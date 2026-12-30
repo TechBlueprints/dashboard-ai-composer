@@ -657,3 +657,57 @@ class TestOpenWebUIBudgetOptions:
         chain, fake = self._chain("openwebui(model: m, max_tokens: lots)")
         chain.complete("hi")
         assert "max_tokens" not in fake.complete.call_args.kwargs
+
+
+class TestATalkAndAForm:
+    """complete()'s turns, schema and temperature: a provider that takes them
+    gets them, any other gets the talk as one text."""
+
+    OK = {"choices": [{"message": {"content": '{"a": 1}'}}]}
+    TURNS = [{"role": "assistant", "content": '{"a": 0}'}, {"role": "user", "content": "a must be 1"}]
+
+    @patch('urllib.request.urlopen')
+    def test_openwebui_sends_them(self, mock_urlopen, mock_response):
+        mock_urlopen.return_value = mock_response(self.OK)
+        provider = OpenWebUIProvider(endpoint="https://api.test.com", token="t")
+        assert provider.complete("Count", system="s", turns=self.TURNS,
+                                 schema={"type": "object"}, temperature=0.2) == '{"a": 1}'
+        body = _request_body(mock_urlopen)
+        assert [m["role"] for m in body["messages"]] == ["system", "user", "assistant", "user"]
+        assert body["messages"][2:] == self.TURNS
+        assert body["temperature"] == 0.2
+        assert body["response_format"]["json_schema"]["schema"] == {"type": "object"}
+
+    @patch('urllib.request.urlopen')
+    def test_openwebui_without_them_is_as_before(self, mock_urlopen, mock_response):
+        mock_urlopen.return_value = mock_response(self.OK)
+        OpenWebUIProvider(endpoint="https://api.test.com", token="t").complete("Count")
+        body = _request_body(mock_urlopen)
+        assert body["temperature"] == 0.7 and len(body["messages"]) == 2 and "response_format" not in body
+
+    @staticmethod
+    def _chain(spec, takes_turns):
+        config = MagicMock()
+        config.get.side_effect = lambda k, d=None: spec if k == "p.llms" else d
+        fake = MagicMock(supports_turns=takes_turns)
+        fake.name = "fake"
+        fake.complete.return_value = "ok"
+        with patch("providers.registry.instantiate_provider", return_value=fake):
+            chain = LLMProviderChain(config, MagicMock(), purpose="p")
+        chain.complete("Count", turns=TestATalkAndAForm.TURNS, schema={"type": "object"}, temperature=0.2)
+        return fake.complete.call_args
+
+    def test_a_provider_that_takes_them(self):
+        call = self._chain("openwebui(model: m)", True)
+        assert call.args == ("Count",)
+        assert call.kwargs["turns"] == self.TURNS and call.kwargs["schema"] == {"type": "object"}
+        assert call.kwargs["temperature"] == 0.2
+
+    def test_held_false_leaves_the_schema_out(self):
+        call = self._chain("openwebui(model: m, held: false)", True)
+        assert "schema" not in call.kwargs and call.kwargs["turns"] == self.TURNS
+
+    def test_any_other_gets_one_text(self):
+        call = self._chain("gemini", False)
+        assert call.args[0] == 'Count\n\nYour answer was:\n\n{"a": 0}\n\na must be 1'
+        assert not {"turns", "schema", "temperature"} & set(call.kwargs)

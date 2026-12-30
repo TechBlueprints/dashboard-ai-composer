@@ -1,0 +1,24 @@
+{
+  "feed": "asked-screen",
+  "title": "Asked screen",
+  "about": "A screen that somebody asked for in a sentence, in place of the home screens for a while.",
+  "called": ["the screen I asked for"],
+  "for_screens": false,
+  "never_old_because": "It carries the time it goes",
+  "fields": {
+    "id": {"is": "Its number", "model": false},
+    "state": {"is": "Whether it is being made, stands, or could not be made", "model": false},
+    "step": {"is": "Which part of the work is being done", "model": false},
+    "sentence": {"is": "What was asked for", "model": false},
+    "by": {"is": "Who asked", "model": false},
+    "asked": {"is": "When", "unit": "milliseconds since 1970", "model": false},
+    "since": {"is": "Since when it stands", "unit": "milliseconds since 1970", "model": false},
+    "until": {"is": "When it goes", "unit": "milliseconds since 1970", "model": false},
+    "minutes": {"is": "How long it stands", "unit": "min", "model": false},
+    "displays": {"is": "What stands on which display", "model": false, "open": true},
+    "says": {"is": "Why there is none, for the displays", "model": false},
+    "brief": {"is": "A composed screen's description", "model": false, "open": true},
+    "feeds": {"is": "The data that description points into, as a model may have it", "model": false, "open": true},
+    "notes": {"is": "That data's fields in words", "model": false}
+  }
+}

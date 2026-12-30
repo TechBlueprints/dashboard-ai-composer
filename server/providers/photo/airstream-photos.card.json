@@ -3,6 +3,7 @@
   "title": "Banner photos",
   "about": "Pictures for the banner.",
   "called": ["the banner"],
+  "for_screens": false,
   "never_old_because": "A picture does not age",
   "fields": {
     "photos[]": {"is": "The picture's address, where a source gives no more", "model": false},

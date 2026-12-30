@@ -3,6 +3,7 @@
   "title": "Message",
   "about": "A message over the whole of every display.",
   "called": ["the message"],
+  "for_screens": false,
   "never_old_because": "It carries the time it goes",
   "fields": {
     "id": {"is": "Its number", "model": false},

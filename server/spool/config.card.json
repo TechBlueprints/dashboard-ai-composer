@@ -3,6 +3,7 @@
   "title": "Settings",
   "about": "What the page has to know of its configuration.",
   "called": ["the settings"],
+  "for_screens": false,
   "never_old_because": "It is written once, when the server starts",
   "fields": {
     "dashboard": "The dashboard's name",

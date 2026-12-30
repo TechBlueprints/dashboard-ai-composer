@@ -20,6 +20,7 @@ OUTSIDE_THE_REGISTRY = [
     "providers.motion.motion_manager.MotionManager",
     "providers.screen_message.MessageBoard",
     "providers.message_writer.MessageWriter",
+    "providers.asked_screen.AskedScreens",
     "providers.layout.custom.CustomLayoutStore",
     # modules whose work is a model's, with no class of their own
     "providers.geocoding.lodging",

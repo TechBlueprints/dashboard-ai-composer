@@ -3,6 +3,7 @@
   "title": "Layout",
   "about": "What stands where on a screen of one shape (providers/layout/schema.py).",
   "called": ["the layout"],
+  "for_screens": false,
   "never_old_because": "It stands until another takes its place",
   "fields": {
     "schema": {"is": "The format's name", "model": false},

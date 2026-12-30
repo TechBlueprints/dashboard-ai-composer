@@ -3,6 +3,7 @@
   "title": "Family photos",
   "about": "The family's own photos from around here.",
   "called": ["our photos", "photos from here"],
+  "for_screens": false,
   "never_old_because": "A photo does not age",
   "fields": {
     "location_name": "The town they are near",

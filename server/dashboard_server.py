@@ -43,6 +43,8 @@ CONFIG_FILE = os.environ.get("DASHBOARD_CONFIG_FILE", "/etc/dashboard/dashboard.
 SECRETS_FILE = os.environ.get("DASHBOARD_SECRETS_FILE", "/etc/dashboard/secrets.conf")
 
 from providers import ProviderFactory, load_config, overpass
+from providers.asked_route import saved_screens
+from providers.asked_screen import DEFAULT_MINUTES, AskedScreens, AskGone, AskUnavailable
 from providers.cards import Cards
 from providers.secrets import ChainedSecretsProvider, ConfFileSecretsProvider, EnvSecretsProvider
 from providers.motion import MotionManager
@@ -50,6 +52,8 @@ from providers.registry import init_registry
 from providers.hardware.cast import cast_mirror_from_config
 from providers.hardware.cec import tv_input_from_config
 from providers.llm.base import LLMProviderChain
+from providers.layout.catalog import load as load_catalog
+from providers.layout.static import layouts_dir_of
 from providers.location.manual import manual_location_expired, parse_until
 from providers.message_writer import MessageWriter, WriterUnavailable
 from providers.screen_message import DEFAULT_SECONDS, FEED as MESSAGE_FEED, MessageBoard, MessageGone
@@ -116,7 +120,11 @@ peplink_provider = None
 tv_input = None
 message_board = None
 message_writer = None
+asked_screens = None  # only where [asked-screen] enabled is set
 MESSAGE_EVENTS_IDLE_SECONDS = 15  # nginx gives a silent connection up after 30
+ASKED_SCREEN_PATHS = ("/api/screen", "/api/screen/job", "/api/screen/model")
+ASKED_SCREEN_WAIT_SECONDS = 20    # the same
+ASKED_SCREEN_MOST = 900 * 1024    # bytes: a page's request to the model has its rules, the data and a schema
 cast_mirror = None
 store: SpoolStore = None
 scheduler: SpoolScheduler = None
@@ -486,6 +494,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_message_stream()
         elif path == "/api/message/write":
             self._handle_message_write()
+        elif path in ASKED_SCREEN_PATHS and asked_screens:
+            self._handle_asked_screen(path)
         else:
             self.send_json({"error": "Not found"}, 404)
 
@@ -603,10 +613,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_json(result, 200 if result["ok"] else
                        404 if result["error"] == "unknown TV" else 409)
 
-    def _message_body(self, most=4096):
+    def _message_body(self, most=4096, action="message"):
         """A message request's JSON object, or None when it has been refused.
         Only for the dashboard's own page and its MCP server, as for the TV's input."""
-        if self.headers.get("X-Dashboard-Action") != "message":
+        if self.headers.get("X-Dashboard-Action") != action:
             self.send_json({"error": "forbidden"}, 403)
             return None
         length = self.headers.get("Content-Length") or "0"
@@ -676,6 +686,59 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 503)
             return
         self.send_json({"ok": result["outcome"] == "whole", **result})
+
+    def _handle_asked_screen(self, path):
+        """A screen asked for in a sentence (providers/asked_screen.py), POST only:
+
+            /api/screen         {"sentence", "minutes", "by", "display", "wait"}: ask for one.
+                                With no sentence: end it, with "id" only that one
+            /api/screen/job     the page that makes it: {"id", "page"} and "claim": true,
+                                "first" or "look": {"brief", "report"}, or "failed": why
+            /api/screen/model   the same page: its way to the model
+        """
+        body = self._message_body(most=ASKED_SCREEN_MOST if path != "/api/screen" else 4096, action="screen")
+        if body is None:
+            return
+        try:
+            self.send_json({"ok": True, **{"/api/screen": self._asked_screen, "/api/screen/job": self._asked_job,
+                                           "/api/screen/model": self._asked_model}[path](body)})
+        except ValueError as e:
+            self.send_json({"error": str(e)}, 400)
+        except AskGone as e:
+            self.send_json({"error": str(e)}, 410)
+        except AskUnavailable as e:
+            self.send_json({"error": str(e)}, 503)
+
+    @staticmethod
+    def _asked_screen(body):
+        if "sentence" not in body:
+            return {"ended": asked_screens.end(body.get("id"))}
+        wait = body.get("wait", 0)
+        return asked_screens.ask(body["sentence"], body.get("minutes"), body.get("by"), body.get("display"),
+                                 wait if isinstance(wait, (int, float)) else 0)
+
+    @staticmethod
+    def _asked_job(body):
+        job, page = body.get("id"), body.get("page")
+        if "failed" in body:
+            asked_screens.failed(job, page, body["failed"])
+        elif "first" in body or "look" in body:
+            done, tell = (("first", asked_screens.drawn) if "first" in body else ("look", asked_screens.looked))
+            said = body[done] if isinstance(body[done], dict) else {}
+            tell(job, page, said.get("brief"), said.get("report"))
+        else:
+            return {"yours": asked_screens.claim(job, page)}
+        return {}
+
+    @staticmethod
+    def _asked_model(body):
+        """A model often thinks for longer than nginx holds a silent request open
+        (30 seconds), so the page asks, and then asks for the answer until it is there."""
+        job, page = body.get("id"), body.get("page")
+        if "number" in body:
+            return asked_screens.answer(job, page, body["number"], ASKED_SCREEN_WAIT_SECONDS)
+        return {"number": asked_screens.model(job, page, body.get("kind"), body.get("system"), body.get("user"),
+                                              body.get("turns"), body.get("schema"))}
 
     def _handle_message_events(self):
         """The message feed's envelope, now and at each change, for as long as the page listens."""
@@ -1022,6 +1085,28 @@ _ROUTES = {
 # Main
 # =============================================================================
 
+def asked_screens_from_config():
+    """The screens that can be asked for in a sentence, or None: off unless
+    [asked-screen] enabled is set."""
+    if not config.get_bool("asked-screen.enabled", False):
+        return None
+    home_dir = os.path.join(layouts_dir_of(config), "home")
+    dashboard = config.get("dashboard.name", "dashboard")
+    try:
+        catalog = load_catalog(config.get("layout.pane_catalog", ""))
+    except (OSError, ValueError):
+        catalog = []
+
+    def screens():
+        layouts = [store.data(f"layout.{form}") for form in layout_form_factors(config)]
+        return saved_screens(layouts, home_dir, dashboard, set(store.cards.names()), catalog)
+    records = config.get("asked-screen.records_dir", "") or os.path.join(
+        config.get("paths.cache_dir", "/var/cache/dashboard"), "asked-screens")
+    log(f"Screens can be asked for in a sentence; what was asked and answered is kept in {records}")
+    return AskedScreens(store, LLMProviderChain(config, secrets, purpose="asked-screen"), screens,
+                        config.get_int("asked-screen.minutes", DEFAULT_MINUTES), records, log)
+
+
 def listen():
     """The server's socket: on its own box only, for nginx, unless [server] bind
     says otherwise."""
@@ -1029,7 +1114,8 @@ def listen():
 
 
 def main():
-    global store, scheduler, feed_ctx, peplink_provider, tv_input, cast_mirror, message_board, message_writer, DEPLOY_VERSION
+    global store, scheduler, feed_ctx, peplink_provider, tv_input, cast_mirror, message_board, message_writer
+    global asked_screens, DEPLOY_VERSION
 
     log("Starting Dashboard Server (spool architecture)")
     DEPLOY_VERSION = compute_deploy_version()
@@ -1074,6 +1160,7 @@ def main():
     message_board = MessageBoard(lambda data: store.write(
         MESSAGE_FEED, data, persist=False, quiet=bool(data) and data.get("streamed") == "growing"))
     message_writer = MessageWriter(message_board, LLMProviderChain(config, secrets, purpose="message"), log)
+    asked_screens = asked_screens_from_config()
 
     # The TV on the second display, switched over HDMI-CEC
     tv_input = tv_input_from_config(config, log)

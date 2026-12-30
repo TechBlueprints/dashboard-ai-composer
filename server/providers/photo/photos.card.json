@@ -3,6 +3,7 @@
   "title": "Photos",
   "about": "Pictures of the place the dashboard is at.",
   "called": ["pictures of this place"],
+  "for_screens": false,
   "never_old_because": "A picture does not age",
   "fields": {
     "location_name": "The place they are of",

@@ -118,6 +118,10 @@
    "level": "procedural",
    "why": "The router's own GPS reading."
   },
+  "message/asked-screen": {
+   "level": "required",
+   "why": "What a sentence asks for, and what a new screen shows, is a model's choice. Only a saved screen's own name is found without one."
+  },
   "message/board": {
    "level": "procedural",
    "why": "It holds the message it is given and counts down its time. Whose words they are is the caller's affair."

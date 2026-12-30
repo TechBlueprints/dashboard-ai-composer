@@ -120,6 +120,8 @@ class Card:
                 raise ValueError(f"{said}: no {key}")
         self.title, self.about = card["title"], card["about"]
         self.called = list(card.get("called") or [])
+        #: Whether a screen can be composed from it (providers/asked_view.py)
+        self.for_screens = card.get("for_screens") is not False
         self.old_after = card.get("old_after_minutes")
         self.gone_after = card.get("gone_after_minutes", GONE_AFTER_MINUTES)
         if self.old_after is None and not card.get("never_old_because"):
@@ -178,10 +180,11 @@ class Card:
         return sorted({path or "(the whole)" for path, _, field, _ in self._walk(data, self._tree, "", ())
                        if field is None})
 
-    def for_model(self, data: Any) -> Any:
+    def for_model(self, data: Any, change=None) -> Any:
         """What a model is given of the data: the named fields, without those the
         card keeps back ("model": false: no use to it; "private": true: it may
-        not have them) and without what is not ours to describe."""
+        not have them) and without what is not ours to describe.
+        ``change(field, value)`` gives a value as it is to be there."""
         def kept(field):
             return not (field.get("private") or field.get("open") or field.get("model") is False)
 
@@ -197,7 +200,7 @@ class Card:
             if isinstance(value, list):
                 kept_here = [item for item, ok in (given(item, node.get("[]")) for item in value) if ok]
                 return kept_here, bool(kept_here) or not value
-            return value, bool(field) or value is None
+            return (change(field, value) if change and field else value), bool(field) or value is None
         return given(data, self._tree)[0] if data else data
 
 

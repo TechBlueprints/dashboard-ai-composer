@@ -4,7 +4,8 @@ Dashboard MCP server
 
 Lets an assistant see and change this dashboard over MCP: which panes
 each screen shows, its colours, a feed fetched again, a message typed out on
-every display, the TV's input.
+every display, the TV's input; and, where the settings turn it on, a screen asked
+for in a sentence.
 docs/DASHBOARD_MCP.md has the tools, the setup and the ways back.
 
 It runs beside dashboard_server.py as a service of its own, so a fault here
@@ -38,6 +39,7 @@ import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from providers.asked_screen import DEFAULT_MINUTES, FEED as ASKED_SCREEN, MAX_SENTENCE, MINUTES, MOST_WAIT
 from providers.config import load_config
 from providers.layout.catalog import load as load_catalog, load_looks
 from providers.layout.custom import CustomLayoutStore
@@ -58,9 +60,13 @@ def _title(look):
     return look.get("title") or look["name"]
 
 
-def instructions_for(looks):
+def instructions_for(looks, asks=False):
     """What the server tells a caller at the start. ``looks``: the catalogue's
-    looks (providers/layout/catalog.py), each a fixed whole-screen design."""
+    looks (providers/layout/catalog.py), each a fixed whole-screen design.
+    ``asks``: whether a screen can be asked for in a sentence here."""
+    about_asking = (
+        " ask_screen puts a screen that answers one sentence on the displays for a while, made from the "
+        "dashboard's own data; it changes no layout either." if asks else "")
     about_looks = ""
     if looks:
         names = " or ".join(f'"{look["name"]}"' for look in looks)
@@ -77,6 +83,7 @@ def instructions_for(looks):
         "then set_layout. Every change shows at once and can be taken back with undo_layout. "
         "show_message covers every display with your words for a while; write_message has the "
         "dashboard's own model word a text and write it there in sight. Neither changes a layout."
+        + about_asking
     )
 
 
@@ -99,6 +106,7 @@ class Dashboard:
         port = config.get_int("server.port", 5000)
         self._api = (api_url or f"http://127.0.0.1:{port}").rstrip("/")
         self._catalog_path = config.get("layout.pane_catalog", "")
+        self.asks = config.get_bool("asked-screen.enabled", False)
         custom_dir = config.get("layout.custom_dir", "")
         self._custom = CustomLayoutStore(custom_dir) if custom_dir else None
         # Built without the custom directory's say: the hand-written layout
@@ -180,6 +188,11 @@ class Dashboard:
             message = self._call("/api/feed/message")[1].get("data") or {}
             status["message_on_screen"] = message.get("text") or (
                 "(one is being written)" if message.get("streamed") == "waiting" else None)
+        if self.asks and ASKED_SCREEN in feeds:
+            asked = self._call(f"/api/feed/{ASKED_SCREEN}")[1].get("data")
+            status["asked_screen"] = asked and {
+                key: asked[key] for key in ("sentence", "by", "state", "displays", "minutes", "says") if key in asked
+            } | {"until": _clock(asked["until"])}
         return status
 
     def list_panes(self, _by):
@@ -322,6 +335,50 @@ class Dashboard:
         log(f"{by}: message cleared")
         return {"cleared": True}
 
+    def ask_screen(self, by, sentence, minutes=None, display=None):
+        status, said = self._screen({"sentence": sentence, "minutes": minutes, "display": display,
+                                     "by": by.capitalize(), "wait": MOST_WAIT})
+        if status != 200:
+            raise ToolError(f"Nothing was begun, the displays are as they were: {said.get('error', status)}")
+        state = said["state"]
+        log(f"{by}: a screen for {sentence!r}: {state} after {said['seconds']} s")
+        if state == "standing":
+            where = "every display" if said["display"] == "all" else f"display {said['display']}"
+            shows = {"until": _clock(said["until"]), "minutes": said["minutes"], "on": where}
+            if said["kind"] == "saved":
+                return {"showing": f"the saved screen {said['title']!r}", "frames": said["frames"], **shows,
+                        "note": ("That display has no other screen: it shows this one at any time" if said.get("only")
+                                 else "One of the dashboard's own screens. It stays until then, or until somebody "
+                                      "turns to another at the display")}
+            return {"showing": f"a new screen, {said['title']!r}", "frames": said["frames"], **shows,
+                    "note": "The dashboard's model made it and is looking at it once more: it may change once in the "
+                            "next half minute. end_screen, or Close on the touchscreen, takes it away"}
+        if state == "working":
+            return {"showing": None, "note": "It is still being made, and the displays say so. It comes by itself "
+                                             "within a minute or two, or the displays say that none came; get_status "
+                                             "has how it is. Do not ask again: that would begin anew"}
+        if state == "over":
+            return {"showing": None, "note": "Somebody ended it, or another sentence took its place, before it was "
+                                             "there. Do not ask again unasked"}
+        raise ToolError(f"There is no screen: {said['says']} ({said['why']}). The displays say so for a few seconds "
+                        "and are then as before")
+
+    def end_screen(self, by):
+        status, said = self._screen({})
+        if status != 200:
+            raise ToolError(f"Not ended: {said.get('error', status)}")
+        log(f"{by}: the asked screen ended")
+        return {"ended": said["ended"], **({} if said["ended"] else {"note": "None was asked for"})}
+
+    def _screen(self, body):
+        status, said = self._call("/api/screen", "POST", {
+            "X-Dashboard-Action": "screen", "Content-Type": "application/json"},
+            {key: value for key, value in body.items() if value is not None}, timeout=MOST_WAIT + 10)
+        if status == 404:
+            raise ToolError("This dashboard's server does not take sentences: it is too old, or was not "
+                            "restarted since that was turned on")
+        return status, said
+
     def _message(self, body):
         status, answer_ = self._call("/api/message", "POST", {
             "X-Dashboard-Action": "message", "Content-Type": "application/json"}, body)
@@ -429,6 +486,11 @@ class Dashboard:
                         "(journalctl -u dashboard-server)")
 
 
+def _clock(ms):
+    at = datetime.fromtimestamp(ms / 1000)
+    return f"{at.hour % 12 or 12}:{at:%M %p}"
+
+
 def _panes(slots):
     """Every pane name in a valid state's slots."""
     for slot in slots:
@@ -487,9 +549,10 @@ def _look_colours(looks):
     return properties
 
 
-def tools_for(looks):
-    """The tools, with set_theme offering the colours of these looks."""
-    tools = [dict(tool) for tool in _FIXED_TOOLS]
+def tools_for(looks, asks=False):
+    """The tools, with set_theme offering the colours of these looks, and those
+    for a screen asked for in a sentence where that is turned on."""
+    tools = [dict(tool) for tool in _FIXED_TOOLS + (_ASKING_TOOLS if asks else [])]
     for tool in tools:
         if tool["name"] == "set_theme":
             schema = dict(tool["inputSchema"])
@@ -582,6 +645,31 @@ _FIXED_TOOLS = [
           "hotel's own box).",
           {"to": {"type": "string", "enum": list(TV_INPUTS)}}, ["to"]),
 ]
+#: Only where [asked-screen] enabled is set
+_ASKING_TOOLS = [
+    _tool("ask_screen", "Ask for a screen",
+          "Put a whole screen on the displays that shows what one sentence asks for, in place of the home "
+          "screens for a while. If one of the dashboard's own saved screens shows it, that one comes, within "
+          "seconds. Otherwise the dashboard's own model makes a new one from the dashboard's data, which takes "
+          "about half a minute to two minutes; until then the displays say that it is being made. Use it for "
+          "readings, lists and comparisons people want to look at (\"Show me places to eat\"), and when "
+          "something the dashboard knows needs a closer look. For words of any kind use show_message or "
+          "write_message. It knows only what the dashboard's feeds have: nothing from this conversation. One "
+          "call for one screen: a second takes the first one's place. The call answers when the screen stands, "
+          f"or after {MOST_WAIT} seconds with how far it is.",
+          {"sentence": {"type": "string", "description":
+                        "What the screen is to show, in one sentence, as a person in the room would say it. At "
+                        f"most {MAX_SENTENCE} characters"},
+           "minutes": {"type": "integer", "description":
+                       f"How long it stands, {MINUTES[0]} to {MINUTES[1]}. Leave it out unless somebody said: then "
+                       f"it is what the sentence says, else {DEFAULT_MINUTES} or this dashboard's own setting"},
+           "display": {"type": "integer", "description":
+                       "Where a new screen stands: 1 is the touchscreen, 2 the television. Leave it out for every "
+                       "display. A saved screen comes on the display it belongs to"}}, ["sentence"]),
+    _tool("end_screen", "End the asked screen",
+          "Take the screen that ask_screen brought off the displays, or stop its making, and show the home "
+          "screens again."),
+]
 #: The tools and opening words for this tree's own catalogue (or the box's
 #: merged one). A running server asks its dashboard instead (_tools_of).
 TOOLS = tools_for(load_looks() or [])
@@ -594,8 +682,12 @@ def _looks_of(dashboard):
     return found if isinstance(found, list) else (load_looks() or [])
 
 
+def _asks(dashboard):
+    return getattr(dashboard, "asks", False) is True
+
+
 def _tools_of(dashboard):
-    return tools_for(_looks_of(dashboard))
+    return tools_for(_looks_of(dashboard), _asks(dashboard))
 _TYPES = {"string": str, "object": dict, "integer": int}
 
 
@@ -651,7 +743,7 @@ def _dispatch(dashboard, method, params, by):
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1],
             "capabilities": {"tools": {}},
             "serverInfo": SERVER_INFO,
-            "instructions": instructions_for(_looks_of(dashboard)),
+            "instructions": instructions_for(_looks_of(dashboard), _asks(dashboard)),
         }
     if method == "ping":
         return {}

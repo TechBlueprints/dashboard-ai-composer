@@ -32,6 +32,7 @@ OUTSIDE_THE_REGISTRY = {
     "motion/motion-manager": "providers.motion.motion_manager.MotionManager",
     "message/board": "providers.screen_message.MessageBoard",
     "message/writer": "providers.message_writer.MessageWriter",
+    "message/asked-screen": "providers.asked_screen.AskedScreens",
     "layout/custom-store": "providers.layout.custom.CustomLayoutStore",
     "geocoding/lodging": "providers.geocoding.lodging",
     "poi/photo-caption": "providers.poi.photo_caption",

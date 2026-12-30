@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import textwrap
+import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,6 +23,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from providers.asked_screen import FEED as ASKED_SCREEN, AskedScreens
 from providers.cards import STEPS, Card, Cards, level, load_lines
 from providers.education import CanvasProvider, SchoolCalendarProvider
 from providers.hardware import PeplinkProvider, VictronProvider
@@ -242,9 +244,28 @@ def _alerts(answers, tmp_path):
     return {"panes": evaluate_alerts(store)}
 
 
+def _asked_screen(answers, tmp_path):
+    """One composed, one that could not be made: the fields of both."""
+    written = []
+    store = SimpleNamespace(write=lambda feed, data, **how: written.append(data), read=lambda feed: None,
+                            data=lambda feed: None, feeds=lambda: ["alerts"], cards=Cards())
+    store.data = lambda feed: {"panes": {"weather": [{"message": "Gusts", "severity": "info"}]}}
+    model = SimpleNamespace(has_model=True, is_available=lambda: True, complete=lambda *a, **k: '{"compose": ["alerts"]}')
+    board = AskedScreens(store, model, lambda: [], limits={"failed": 0.01})
+    for make in (lambda job: board.drawn(job, "page", {"frames": [{}]}, {}), lambda job: board.failed(job, "page", "why")):
+        job = board.ask("Is anything the matter?", by="Sample")["id"]
+        while written[-1]["step"] == "route":
+            time.sleep(0.01)
+        board.claim(job, "page")
+        make(job)
+    board.end()
+    return {key: value for data in written if data for key, value in data.items()}
+
+
 FEEDS = {"gps": _gps, "motion": _motion, "victron": _victron, "peplink": _peplink, "weather, a service": _open_meteo,
          "weather, a station": _tempest, "itinerary": _itinerary, "message": _message, "canvas": _canvas,
-         "school-calendar": _calendar, "tv-cast": _tv_cast, "tv-input": _tv_input, "alerts": _alerts}
+         "school-calendar": _calendar, "tv-cast": _tv_cast, "tv-input": _tv_input, "alerts": _alerts,
+         "asked-screen": _asked_screen}
 
 #: What a card names that the answers above do not bring, and why
 NOT_HERE = {
@@ -351,7 +372,7 @@ def test_the_feeds_of_the_places_and_the_photos(cards, feed, code, not_in_it):
 # ------------------------------------------------------- every feed has one
 
 def test_every_feed_of_this_tree_has_a_card(cards):
-    known = set(feeds.FEED_INFERENCE) | {MESSAGE, "scheduler"}
+    known = set(feeds.FEED_INFERENCE) | {MESSAGE, ASKED_SCREEN, "scheduler"}
     without = {name for name in known if cards.of(name) is None}
     assert without == set()
 
@@ -369,7 +390,8 @@ def test_what_a_server_writes_by_itself_at_its_start_is_on_the_cards(tmp_path):
 
 
 def test_a_card_is_of_a_feed_there_is(cards):
-    known = {name.split(".")[0] for name in feeds.FEED_INFERENCE} | {MESSAGE, "scheduler", "config", "layout"}
+    known = {name.split(".")[0] for name in feeds.FEED_INFERENCE} | {
+        MESSAGE, ASKED_SCREEN, "scheduler", "config", "layout"}
     assert set(cards.names()) - known == set()
 
 
